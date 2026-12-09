@@ -418,16 +418,49 @@
     statusSpinner.style.display = spinning ? 'inline-block' : 'none';
   }
 
-  async function callGeminiEndpoint(model, apiKey, payload) {
-    const endpoints = [
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
-    ];
+  async function sleepWithCountdown(seconds, prefixMsg) {
+    const totalSteps = Math.max(1, Math.ceil(seconds * 4));
+    for (let step = 0; step < totalSteps; step++) {
+      if (state.stopBatchRequested) {
+        throw new Error('Đã dừng theo yêu cầu.');
+      }
+      if (step % 4 === 0) {
+        const remain = Math.ceil((totalSteps - step) / 4);
+        showStatus(`${prefixMsg} (${remain}s)...`, true, false);
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
 
+  function formatFriendlyApiError(status, rawMsg) {
+    const lower = (rawMsg || '').toLowerCase();
+    if (status === 429 || lower.includes('quota') || lower.includes('rate limit') || lower.includes('resource_exhausted')) {
+      return 'Quá giới hạn tốc độ gọi API miễn phí của Google (HTTP 429). Hãy đợi khoảng 30 giây rồi bấm chuyển tiếp các trang còn lại.';
+    }
+    if (status === 400 && lower.includes('api key not valid')) {
+      return 'API Key không hợp lệ. Vui lòng kiểm tra lại mã Key lấy từ Google AI Studio.';
+    }
+    if (status === 403 || lower.includes('permission denied')) {
+      return 'API Key bị từ chối quyền truy cập (HTTP 403). Hãy kiểm tra lại Key hoặc tạo Key mới trên Google AI Studio.';
+    }
+    if (status === 503 || lower.includes('overloaded') || lower.includes('unavailable')) {
+      return 'Máy chủ Google Gemini đang quá tải tạm thời (HTTP 503). Vui lòng thử lại sau vài giây.';
+    }
+    return rawMsg || `Lỗi kết nối API (HTTP ${status})`;
+  }
+
+  async function callGeminiEndpoint(model, apiKey, payload) {
+    const primaryUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const maxAttempts = 4;
     let lastError = null;
-    for (const url of endpoints) {
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (state.stopBatchRequested) {
+        throw new Error('Đã dừng theo yêu cầu.');
+      }
+
       try {
-        const res = await fetch(url, {
+        const res = await fetch(primaryUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -435,16 +468,87 @@
           },
           body: JSON.stringify(payload)
         });
+
         if (res.ok) {
           return await res.json();
         }
+
         const errJson = await res.json().catch(() => ({}));
-        lastError = new Error(errJson.error?.message || `HTTP ${res.status}`);
-      } catch (netErr) {
-        lastError = netErr;
+        const rawMsg = errJson.error?.message || `HTTP ${res.status}`;
+        const friendlyMsg = formatFriendlyApiError(res.status, rawMsg);
+        lastError = new Error(friendlyMsg);
+
+        // Auto-retry on transient rate-limit (429) or temporary server overload (500/502/503/504)
+        const isTransient = [429, 500, 502, 503, 504].includes(res.status) ||
+          rawMsg.toLowerCase().includes('quota') ||
+          rawMsg.toLowerCase().includes('overloaded');
+
+        if (isTransient && attempt < maxAttempts) {
+          let waitSec = attempt === 1 ? 6 : (attempt === 2 ? 14 : 25);
+          const details = errJson.error?.details;
+          if (Array.isArray(details)) {
+            const retryInfo = details.find(d => d.retryDelay);
+            if (retryInfo && typeof retryInfo.retryDelay === 'string') {
+              const parsedSec = parseInt(retryInfo.retryDelay, 10);
+              if (!isNaN(parsedSec) && parsedSec > 0 && parsedSec <= 60) {
+                waitSec = parsedSec + 1;
+              }
+            }
+          }
+          await sleepWithCountdown(
+            waitSec,
+            `Google đang giới hạn tốc độ/quá tải, tự động thử lại lần ${attempt + 1}/${maxAttempts} sau`
+          );
+          continue;
+        }
+
+        // Only try Vertex AI Express if key uses AQ. prefix and primary returned 401/403
+        if (apiKey.startsWith('AQ.') && (res.status === 401 || res.status === 403)) {
+          const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const vRes = await fetch(vertexUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify(payload)
+          });
+          if (vRes.ok) {
+            return await vRes.json();
+          }
+        }
+
+        throw lastError;
+      } catch (err) {
+        lastError = err;
+        if (err.message === 'Đã dừng theo yêu cầu.') throw err;
+        if (attempt < maxAttempts && (err.name === 'TypeError' || err.message.includes('Failed to fetch'))) {
+          await sleepWithCountdown(4, `Mạng chập chờn, tự động thử lại lần ${attempt + 1}/${maxAttempts} sau`);
+          continue;
+        }
+        throw lastError;
       }
     }
+
     throw lastError || new Error('Không thể kết nối tới dịch vụ Gemini.');
+  }
+
+  function getOptimizedApiImageBase64() {
+    const maxDim = 2000;
+    const w = sourceCanvas.width;
+    const h = sourceCanvas.height;
+    if (Math.max(w, h) <= maxDim) {
+      return sourceCanvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+    }
+    const scale = maxDim / Math.max(w, h);
+    const temp = document.createElement('canvas');
+    temp.width = Math.round(w * scale);
+    temp.height = Math.round(h * scale);
+    const ctx = temp.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, temp.width, temp.height);
+    ctx.drawImage(sourceCanvas, 0, 0, temp.width, temp.height);
+    return temp.toDataURL('image/jpeg', 0.85).split(',')[1];
   }
 
   testKeyBtn.addEventListener('click', async () => {
@@ -953,7 +1057,7 @@
 
     const model = modelSelect.value;
     const fidelity = fidelityModeSelect.value;
-    const base64Image = sourceCanvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const base64Image = getOptimizedApiImageBase64();
 
     const fidelityInstruction = fidelity === 'verbatim100'
       ? 'GIỮ NGUYÊN 100% TỪNG CÂU CHỮ, SỐ LIỆU, ĐÁP ÁN VÀ CÁCH DIỄN ĐẠT CỦA TÀI LIỆU GỐC. Không tự ý thêm bớt hay tóm tắt nội dung.'
@@ -1144,29 +1248,35 @@ QUY TẮC BẮT BUỘC:
         await processCurrentPageWithGemini(p);
         completedCount++;
         exportDocxBtn.disabled = false;
+
+        if (i < targetPages.length - 1 && !state.stopBatchRequested) {
+          await sleepWithCountdown(3, `Xong trang ${p}. Nghỉ nhịp ngắn tránh giới hạn tốc độ Google trước khi sang trang ${targetPages[i + 1]}`);
+        }
       }
 
       if (!state.stopBatchRequested) {
-        const rangeLabel = formatPageNumbersToRanges(targetPages);
-        showStatus(`Hoàn tất chuyển đổi ${completedCount} trang (${rangeLabel})! Bấm "Tải file Word (.docx)" để xuất file.`, false, false);
+        showStatus(`Đã chuyển đổi xong toàn bộ ${completedCount} trang đã chọn! Bấm "Tải file Word (.docx)" để xuất file.`, false, false);
       }
     } catch (err) {
-      showStatus(`Lỗi ở trang ${state.currentPage}: ${err.message}`, false, true);
+      if (err.message === 'Đã dừng theo yêu cầu.') {
+        showStatus('Đã dừng quá trình chuyển đổi hàng loạt.', false, false);
+      } else {
+        showStatus(`Lỗi ở trang ${state.currentPage}: ${err.message}`, false, true);
+      }
     } finally {
       convertAllBtn.disabled = false;
       convertCurrentBtn.disabled = false;
       stopBatchBtn.classList.add('hidden');
-      state.stopBatchRequested = false;
     }
   });
 
   stopBatchBtn.addEventListener('click', () => {
     state.stopBatchRequested = true;
     stopBatchBtn.disabled = true;
-    showStatus('Đang dừng quá trình chuyển đổi sau khi hoàn tất trang hiện tại...', true, false);
+    showStatus('Đang dừng sau khi hoàn tất thao tác hiện tại...', true, false);
   });
 
-  // --- RENDER PREVIEW & SYNC EDITOR ---
+  // --- PREVIEW, GALLERY & EDITOR SYNCHRONIZATION ---
   function getCombinedMarkup() {
     const pageNums = Object.keys(state.pagesData).map(Number).sort((a, b) => a - b);
     return pageNums.map(p => state.pagesData[p].markup).filter(Boolean).join('\n\n---PAGE_BREAK---\n\n');
@@ -1246,16 +1356,16 @@ QUY TẮC BẮT BUỘC:
     }
     renderMarkupToHtml(edited);
     switchTab('preview');
+    showStatus('Đã cập nhật bản xem trước từ trình chỉnh sửa.', false, false);
   });
 
   copyAllTextBtn.addEventListener('click', () => {
     const textToCopy = rawEditor.value || getCombinedMarkup();
-    const tempTa = document.createElement('textarea');
-    tempTa.value = textToCopy;
-    document.body.appendChild(tempTa);
-    tempTa.select();
-    document.execCommand('copy');
-    document.body.removeChild(tempTa);
+    if (!textToCopy.trim()) {
+      showStatus('Chưa có nội dung để sao chép.', false, true);
+      return;
+    }
+    navigator.clipboard.writeText(textToCopy);
     showStatus('Đã sao chép toàn bộ nội dung vào bộ nhớ tạm!', false, false);
   });
 
@@ -1278,157 +1388,157 @@ QUY TẮC BẮT BUỘC:
     return protectedText.replace(/@@MATH_(\d+)@@/g, (_, idx) => mathTokens[Number(idx)]);
   }
 
-  // Split top-level blocks preserving [[SIDE_BY_SIDE]]...[[/SIDE_BY_SIDE]] and <table>...</table>
   function splitTopLevelBlocks(markup) {
     const blocks = [];
     const lines = markup.split('\n');
-    let i = 0;
-    let buf = [];
+    let current = [];
+    let inSideBySide = false;
+    let inHtmlTable = false;
 
-    const flushBuf = () => {
-      if (buf.length > 0) {
-        const joined = buf.join('\n').trim();
-        if (joined) blocks.push(joined);
-        buf = [];
-      }
-    };
-
-    while (i < lines.length) {
-      const trimmed = lines[i].trim();
+    for (const line of lines) {
+      const trimmed = line.trim();
 
       if (trimmed === '[[SIDE_BY_SIDE]]') {
-        flushBuf();
-        const sbsLines = [];
-        i++;
-        while (i < lines.length && lines[i].trim() !== '[[/SIDE_BY_SIDE]]') {
-          sbsLines.push(lines[i]);
-          i++;
+        if (current.length > 0) {
+          blocks.push(current.join('\n').trim());
+          current = [];
         }
-        blocks.push('[[SIDE_BY_SIDE]]\n' + sbsLines.join('\n') + '\n[[/SIDE_BY_SIDE]]');
-        i++;
+        inSideBySide = true;
+        current.push(line);
+        continue;
+      }
+
+      if (inSideBySide) {
+        current.push(line);
+        if (trimmed === '[[/SIDE_BY_SIDE]]') {
+          blocks.push(current.join('\n').trim());
+          current = [];
+          inSideBySide = false;
+        }
         continue;
       }
 
       if (trimmed.startsWith('<table>')) {
-        flushBuf();
-        const tblLines = [];
-        while (i < lines.length) {
-          tblLines.push(lines[i]);
-          if (lines[i].trim().endsWith('</table>')) break;
-          i++;
+        if (current.length > 0) {
+          blocks.push(current.join('\n').trim());
+          current = [];
         }
-        blocks.push(tblLines.join('\n'));
-        i++;
+        inHtmlTable = true;
+        current.push(line);
+        if (trimmed.endsWith('</table>')) {
+          blocks.push(current.join('\n').trim());
+          current = [];
+          inHtmlTable = false;
+        }
+        continue;
+      }
+
+      if (inHtmlTable) {
+        current.push(line);
+        if (trimmed.endsWith('</table>')) {
+          blocks.push(current.join('\n').trim());
+          current = [];
+          inHtmlTable = false;
+        }
         continue;
       }
 
       if (trimmed === '') {
-        flushBuf();
+        if (current.length > 0) {
+          blocks.push(current.join('\n').trim());
+          current = [];
+        }
       } else {
-        buf.push(lines[i]);
+        current.push(line);
       }
-      i++;
-    }
-    flushBuf();
-    return blocks;
-  }
-
-  function renderHtmlTableWithFormatting(htmlTableStr) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(htmlTableStr, 'text/html');
-    const tbl = doc.querySelector('table');
-    if (!tbl) return '';
-    let out = '<table class="data-table">';
-    tbl.querySelectorAll('tr').forEach(tr => {
-      out += '<tr>';
-      tr.querySelectorAll('th, td').forEach(cell => {
-        const tag = cell.tagName.toLowerCase();
-        const cs = cell.getAttribute('colspan') ? ` colspan="${cell.getAttribute('colspan')}"` : '';
-        const rs = cell.getAttribute('rowspan') ? ` rowspan="${cell.getAttribute('rowspan')}"` : '';
-        const innerLines = cell.innerHTML.split(/<br\s*\/?>/i).map(part => formatInlineHtml(part.trim()));
-        out += `<${tag}${cs}${rs}>${innerLines.join('<br/>')}</${tag}>`;
-      });
-      out += '</tr>';
-    });
-    out += '</table>';
-    return out;
-  }
-
-  function renderSingleBlockHtml(trimmed, figsMap) {
-    if (!trimmed) return '';
-
-    if (trimmed === '---PAGE_BREAK---') {
-      return '<hr class="my-6 border-dashed border-slate-300" />';
     }
 
-    // Side-by-side block
-    if (trimmed.startsWith('[[SIDE_BY_SIDE]]') && trimmed.endsWith('[[/SIDE_BY_SIDE]]')) {
-      const inner = trimmed.slice('[[SIDE_BY_SIDE]]'.length, -'[[/SIDE_BY_SIDE]]'.length).trim();
-      const parts = inner.split('[[RIGHT_COL]]');
-      const leftBlocks = splitTopLevelBlocks((parts[0] || '').trim());
-      const rightBlocks = splitTopLevelBlocks((parts[1] || '').trim());
-      const leftHtml = leftBlocks.map(b => renderSingleBlockHtml(b, figsMap)).join('');
-      const rightHtml = rightBlocks.map(b => renderSingleBlockHtml(b, figsMap)).join('');
-      return `<table class="layout-table"><tr><td style="width:62%">${leftHtml}</td><td style="width:38%; text-align:center;">${rightHtml}</td></tr></table>`;
+    if (current.length > 0) {
+      blocks.push(current.join('\n').trim());
     }
-
-    // Figure placeholder
-    const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
-    if (figMatch) {
-      const fig = figsMap[figMatch[1]];
-      if (fig) {
-        return `<div class="my-2 text-center"><img src="${fig.dataUrl}" class="max-w-full max-h-72 mx-auto border border-slate-200 rounded p-1" /></div>`;
-      }
-      return '';
-    }
-
-    // HTML Table (with colspan/rowspan)
-    if (trimmed.startsWith('<table>')) {
-      return renderHtmlTableWithFormatting(trimmed);
-    }
-
-    // Markdown Table
-    const lines = trimmed.split('\n').map(l => l.trim());
-    if (lines.length >= 2 && lines[0].startsWith('|') && lines[1].includes('---')) {
-      let html = '<table class="data-table">';
-      lines.forEach((line, idx) => {
-        if (idx === 1) return;
-        const cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|');
-        const tag = idx === 0 ? 'th' : 'td';
-        html += '<tr>' + cells.map(c => `<${tag}>${formatInlineHtml(c.trim())}</${tag}>`).join('') + '</tr>';
-      });
-      html += '</table>';
-      return html;
-    }
-
-    // Heading
-    if (trimmed.startsWith('## ')) {
-      return `<h2 class="font-bold text-lg mt-3 mb-1">${formatInlineHtml(trimmed.slice(3))}</h2>`;
-    }
-
-    // Normal paragraph
-    const paraHtml = lines.map(l => formatInlineHtml(l)).join('<br/>');
-    return `<p class="mb-2 text-justify">${paraHtml}</p>`;
+    return blocks.filter(Boolean);
   }
 
   function renderMarkupToHtml(markup) {
-    if (!markup.trim()) {
+    if (!markup || !markup.trim()) {
       paperSheet.innerHTML = '<p class="text-slate-400 italic text-center mt-20">Bản xem trước chuẩn khổ A4 (Times New Roman 13pt) sẽ hiển thị tại đây...</p>';
       return;
     }
 
     const figsMap = getAllFiguresMap();
-    const blocks = splitTopLevelBlocks(markup);
-    const html = blocks.map(b => renderSingleBlockHtml(b, figsMap)).join('');
 
-    paperSheet.innerHTML = html;
+    function renderBlocksList(blocksList) {
+      let out = '';
+      for (const block of blocksList) {
+        const trimmed = block.trim();
+        if (!trimmed) continue;
+
+        if (trimmed === '---PAGE_BREAK---') {
+          out += '<hr class="my-6 border-dashed border-slate-300" />';
+          continue;
+        }
+
+        if (trimmed.startsWith('[[SIDE_BY_SIDE]]') && trimmed.endsWith('[[/SIDE_BY_SIDE]]')) {
+          const inner = trimmed.slice('[[SIDE_BY_SIDE]]'.length, -'[[/SIDE_BY_SIDE]]'.length).trim();
+          const parts = inner.split('[[RIGHT_COL]]');
+          const leftHtml = renderBlocksList(splitTopLevelBlocks((parts[0] || '').trim()));
+          const rightHtml = renderBlocksList(splitTopLevelBlocks((parts[1] || '').trim()));
+          out += `<table class="layout-table"><tr><td style="width:62%">${leftHtml}</td><td style="width:38%; text-align:center; vertical-align:middle">${rightHtml}</td></tr></table>`;
+          continue;
+        }
+
+        const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
+        if (figMatch) {
+          const fig = figsMap[figMatch[1]];
+          if (fig) {
+            out += `<div class="my-3 text-center"><img src="${fig.dataUrl}" class="max-w-full max-h-72 mx-auto border border-slate-200 rounded p-1" /></div>`;
+          }
+          continue;
+        }
+
+        if (trimmed.startsWith('<table>')) {
+          const withClass = trimmed.replace('<table>', '<table class="data-table">');
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(withClass, 'text/html');
+          doc.querySelectorAll('th, td').forEach(cell => {
+            cell.innerHTML = formatInlineHtml(cell.innerHTML);
+          });
+          out += doc.body.innerHTML;
+          continue;
+        }
+
+        const lines = trimmed.split('\n').map(l => l.trim());
+        if (lines.length >= 2 && lines[0].startsWith('|') && lines[1].includes('---')) {
+          out += '<table class="data-table">';
+          lines.forEach((line, idx) => {
+            if (idx === 1) return;
+            const cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|');
+            const tag = idx === 0 ? 'th' : 'td';
+            out += '<tr>' + cells.map(c => `<${tag}>${formatInlineHtml(c.trim())}</${tag}>`).join('') + '</tr>';
+          });
+          out += '</table>';
+          continue;
+        }
+
+        if (trimmed.startsWith('## ')) {
+          out += `<h2 class="font-bold text-lg mt-3 mb-1">${formatInlineHtml(trimmed.slice(3))}</h2>`;
+          continue;
+        }
+
+        const paraHtml = lines.map(l => formatInlineHtml(l)).join('<br/>');
+        out += `<p class="mb-2 text-justify">${paraHtml}</p>`;
+      }
+      return out;
+    }
+
+    paperSheet.innerHTML = renderBlocksList(splitTopLevelBlocks(markup));
     if (window.MathJax && MathJax.typesetPromise) {
-      MathJax.typesetPromise([paperSheet]).catch(() => {});
+      MathJax.typesetPromise([paperSheet]).catch(err => console.warn('MathJax error:', err));
     }
   }
 
   // =========================================================================
-  // NATIVE DOCX GENERATOR (WORD OMML EQUATIONS, MERGED TABLES & IMAGES)
+  // NATIVE DOCX GENERATOR (WORD OMML EQUATIONS, MERGED TABLES & EMBEDDED IMAGES)
   // =========================================================================
 
   function xmlEscape(str) {
@@ -1451,6 +1561,7 @@ QUY TẮC BẮT BUỘC:
       const innerOmml = convertMmlChildren(mathEl);
       return `<m:oMath>${innerOmml}</m:oMath>`;
     } catch (e) {
+      console.warn('OMML conversion fallback to LaTeX for:', latex, e);
       return null;
     }
   }
@@ -1540,7 +1651,7 @@ QUY TẮC BẮT BUỘC:
         if (overText === '\u00AF' || overText === '\u0304' || overText === '¯') {
           return `<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e>${base}</m:e></m:bar>`;
         }
-        if (overText === '^' || overText === '\u02C6' || overText === '\u0302') {
+        if (overText === '\u0302' || overText === '^' || overText === 'ˆ') {
           return `<m:acc><m:accPr><m:chr m:val="\u0302"/></m:accPr><m:e>${base}</m:e></m:acc>`;
         }
         const lim = kids[1] ? convertMmlNode(kids[1]) : '';
@@ -1689,7 +1800,6 @@ QUY TẮC BẮT BUỘC:
     for (let c = 0; c < colCount; c++) gridXml += `<w:gridCol w:w="${colWidthDxa}"/>`;
     gridXml += '</w:tblGrid>';
 
-    // Track active vertical merges per column
     const vMergeTracker = Array(colCount).fill(0);
     let rowsXml = '';
 
