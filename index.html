@@ -907,6 +907,84 @@
     state.currentRect = null;
     redrawOverlay();
   }
+
+  overlayCanvas.addEventListener('mousedown', e => beginCrop(e.clientX, e.clientY));
+  overlayCanvas.addEventListener('mousemove', e => moveCrop(e.clientX, e.clientY));
+  overlayCanvas.addEventListener('mouseup', () => endCrop());
+  overlayCanvas.addEventListener('touchstart', e => {
+    if (e.touches[0]) {
+      e.preventDefault();
+      beginCrop(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: false });
+  overlayCanvas.addEventListener('touchmove', e => {
+    if (e.touches[0]) {
+      e.preventDefault();
+      moveCrop(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: false });
+  overlayCanvas.addEventListener('touchend', () => endCrop());
+
+  clearBoxesBtn.addEventListener('click', () => {
+    state.manualBoxes = [];
+    if (state.pagesData[state.currentPage]) {
+      state.pagesData[state.currentPage].figures = {};
+    }
+    redrawOverlay();
+    updateFiguresGallery();
+    renderAllPagesPreview();
+  });
+
+  function redrawOverlay() {
+    const ctx = overlayCanvas.getContext('2d');
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    const count = state.manualBoxes.length;
+    clearBoxesBtn.classList.toggle('hidden', count === 0);
+    if (pageCropBadge) {
+      pageCropBadge.classList.toggle('hidden', count === 0);
+      pageCropBadge.textContent = `✂️ ${count} hình`;
+    }
+
+    state.manualBoxes.forEach(item => {
+      const [ymin, xmin, ymax, xmax] = item.box;
+      const x = (xmin / 1000) * overlayCanvas.width;
+      const y = (ymin / 1000) * overlayCanvas.height;
+      const w = ((xmax - xmin) / 1000) * overlayCanvas.width;
+      const h = ((ymax - ymin) / 1000) * overlayCanvas.height;
+
+      const isUserBox = Boolean(item.isManual);
+      const strokeColor = isUserBox ? '#0284c7' : '#059669';
+      const fillColor = isUserBox ? 'rgba(2, 132, 199, 0.14)' : 'rgba(16, 185, 129, 0.12)';
+
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 4]);
+      ctx.strokeRect(x, y, w, h);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(x, y, w, h);
+
+      const labelText = isUserBox ? `✂️ ${item.id}` : item.id;
+      ctx.fillStyle = strokeColor;
+      ctx.fillRect(x, Math.max(0, y - 24), Math.max(135, labelText.length * 9 + 14), 24);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(labelText, x + 6, Math.max(17, y - 6));
+    });
+
+    if (state.currentRect) {
+      const r = state.currentRect;
+      const isOcrTool = activeLeftTool === 'ocr_region';
+      ctx.strokeStyle = isOcrTool ? '#d97706' : '#2563eb';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = isOcrTool ? 'rgba(217, 119, 6, 0.15)' : 'rgba(37, 99, 235, 0.15)';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+    }
+  }
+
   function cropFromSourceCanvas(box1000, paddingPx = 8, autoTrim = false) {
     const [ymin, xmin, ymax, xmax] = box1000;
     const x = Math.max(0, Math.floor((xmin / 1000) * sourceCanvas.width) - paddingPx);
@@ -1002,25 +1080,6 @@ Hãy trích xuất chính xác 100% nội dung trong vùng ảnh được khoanh
     } catch (err) {
       showStatus(`Lỗi OCR vùng chọn: ${err.message}`, false, true);
     }
-  }
-
-  function cropFromSourceCanvas(box1000, paddingPx = 10) {
-    const [ymin, xmin, ymax, xmax] = box1000;
-    const x = Math.max(0, Math.floor((xmin / 1000) * sourceCanvas.width) - paddingPx);
-    const y = Math.max(0, Math.floor((ymin / 1000) * sourceCanvas.height) - paddingPx);
-    const right = Math.min(sourceCanvas.width, Math.ceil((xmax / 1000) * sourceCanvas.width) + paddingPx);
-    const bottom = Math.min(sourceCanvas.height, Math.ceil((ymax / 1000) * sourceCanvas.height) + paddingPx);
-    const w = Math.max(10, right - x);
-    const h = Math.max(10, bottom - y);
-
-    const temp = document.createElement('canvas');
-    temp.width = w;
-    temp.height = h;
-    const tctx = temp.getContext('2d');
-    tctx.fillStyle = '#ffffff';
-    tctx.fillRect(0, 0, w, h);
-    tctx.drawImage(sourceCanvas, x, y, w, h, 0, 0, w, h);
-    return temp.toDataURL('image/png');
   }
 
   function getOptimizedApiImageBase64() {
@@ -1794,17 +1853,22 @@ QUY TẮC BẮT BUỘC:
     const mPr = upright ? '<m:rPr><m:sty m:val="p"/></m:rPr>' : '';
     return `<m:r>${mPr}<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr><m:t xml:space="preserve">${xmlEscape(text)}</m:t></m:r>`;
   }
-  function textRunXml(text, bold = false, italic = false, underline = false, superSub = '', colorHex = '') {
-    if (!text) return '';
-    let rPr = '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/><w:szCs w:val="26"/>';
-    if (bold) rPr += '<w:b/><w:bCs/>';
-    if (italic) rPr += '<w:i/><w:iCs/>';
-    if (underline) rPr += '<w:u w:val="single"/>';
-    if (colorHex) rPr += `<w:color w:val="${colorHex}"/>`;
-    if (superSub === 'sup') rPr += '<w:vertAlign w:val="superscript"/>';
-    if (superSub === 'sub') rPr += '<w:vertAlign w:val="subscript"/>';
-    rPr += '</w:rPr>';
-    return `<w:r>${rPr}<w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>`;
+
+  function ensureNonEmptyOmml(xml) {
+    return xml && xml.trim() ? xml : ommlRun(' ');
+  }
+
+  function convertMmlChildren(parent) {
+    let out = '';
+    for (const node of parent.childNodes) {
+      if (node.nodeType === 3) {
+        const t = node.textContent.trim();
+        if (t) out += ommlRun(t);
+      } else if (node.nodeType === 1) {
+        out += convertMmlNode(node);
+      }
+    }
+    return out;
   }
 
   function renderTextWithExamColor(text, bold, italic, underline, superSub) {
@@ -2008,18 +2072,6 @@ QUY TẮC BẮT BUỘC:
       default:
         return convertMmlChildren(el);
     }
-  }
-
-  function textRunXml(text, bold = false, italic = false, underline = false, superSub = '') {
-    if (!text) return '';
-    let rPr = '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/><w:szCs w:val="26"/>';
-    if (bold) rPr += '<w:b/><w:bCs/>';
-    if (italic) rPr += '<w:i/><w:iCs/>';
-    if (underline) rPr += '<w:u w:val="single"/>';
-    if (superSub === 'sup') rPr += '<w:vertAlign w:val="superscript"/>';
-    if (superSub === 'sub') rPr += '<w:vertAlign w:val="subscript"/>';
-    rPr += '</w:rPr>';
-    return `<w:r>${rPr}<w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>`;
   }
 
   function buildInlineDrawingRunXml(rId, widthPx, heightPx, imgIndex, maxWidthEmu = 2400000) {
