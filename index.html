@@ -1,2573 +1,1522 @@
- <!DOCTYPE html>
+ # PDF & Ảnh → Word Pro (Nâng Cấp Toàn Diện)
+
+<!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PDF &amp; Ảnh → Word Pro (Giữ nguyên Bảng, Đồ thị &amp; Equation/MathType)</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- PDF.js (UMD build) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <!-- JSZip for native .docx packaging -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <!-- Temml for LaTeX -> MathML conversion -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/temml@0.10.28/dist/Temml-Local.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/temml@0.10.28/dist/temml.min.js"></script>
-  <!-- MathJax 3 for Live Preview -->
-  <script>
-    window.MathJax = {
-      tex: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],
-        displayMath: [['$$', '$$'], ['\\[', '\\]']],
-        processEscapes: true
-      },
-      options: {
-        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
-      }
-    };
-  </script>
-  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-  <style>
-    body {
-      font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      background-color: #f1f5f9;
-    }
-    /* A4 Document Preview styling matched 1:1 with Word .docx output */
-    .doc-preview {
-      font-family: 'Times New Roman', Times, serif;
-      font-size: 13pt;
-      line-height: 1.38;
-      color: #000000;
-    }
-    .doc-preview p {
-      margin-top: 2px;
-      margin-bottom: 5px;
-    }
-    .doc-preview table.data-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 8px 0;
-    }
-    .doc-preview table.data-table th,
-    .doc-preview table.data-table td {
-      border: 1px solid #000000;
-      padding: 5px 8px;
-      vertical-align: middle;
-    }
-    .doc-preview table.data-table th {
-      font-weight: bold;
-      text-align: center;
-    }
-    .doc-preview table.layout-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 6px 0;
-    }
-    .doc-preview table.layout-table td {
-      border: 1px dashed #cbd5e1;
-      padding: 6px 8px;
-      vertical-align: top;
-    }
-    .canvas-wrapper {
-      position: relative;
-      display: inline-block;
-      user-select: none;
-    }
-    #overlayCanvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      cursor: crosshair;
-      touch-action: none;
-    }
-    /* Custom scrollbar */
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #e2e8f0; }
-    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
-  </style>
-</head>
-<body class="h-screen flex flex-col overflow-hidden text-slate-800">
-
-  <!-- TOP HEADER & CONFIGURATION BAR -->
-  <header class="bg-slate-900 text-white px-4 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-3 shrink-0">
-    <div class="flex items-center gap-2.5">
-      <div class="bg-blue-600 p-2 rounded-lg font-bold text-sm tracking-wider shadow">DOCX</div>
-      <div>
-        <h1 class="font-bold text-base leading-tight">PDF &amp; Ảnh → Word Pro</h1>
-        <p class="text-xs text-slate-300">Giữ nguyên 100% Nội dung • Bảng gộp ô • Đồ thị/Hình vẽ • Equation &amp; MathType</p>
-      </div>
-    </div>
-
-    <!-- Settings Controls -->
-    <div class="flex flex-wrap items-center gap-2 text-xs">
-      <!-- API Key Box -->
-      <div id="apiKeyBox" class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 transition">
-        <span class="text-slate-400 mr-1.5 font-medium">API Key:</span>
-        <input id="apiKeyInput" type="password" placeholder="Tự động hoặc dán AIzaSy..."
-          class="bg-transparent text-white focus:outline-none w-36 sm:w-44 placeholder-slate-500" />
-        <button id="toggleKeyBtn" type="button" class="text-slate-400 hover:text-white ml-1 px-1" title="Hiện/Ẩn Key">👁️</button>
-        <button id="testKeyBtn" type="button" class="ml-1.5 bg-emerald-700 hover:bg-emerald-600 text-white px-2 py-0.5 rounded font-medium transition">Kiểm tra</button>
-        <button id="helpKeyBtn" type="button" class="ml-2 text-blue-400 hover:text-blue-300 underline">Hướng dẫn</button>
-      </div>
-
-      <!-- Model Selection -->
-      <select id="modelSelect" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 focus:outline-none">
-        <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (Mới nhất, Chuẩn &amp; Nhanh)</option>
-        <option value="gemini-3.8-pro">Gemini 3.8 Pro (Đề khó, bảng dày)</option>
-        <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-      </select>
-
-      <!-- Figure Crop Mode -->
-      <select id="cropModeSelect" class="bg-slate-800 border border-slate-700 text-cyan-300 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none" title="Cách xử lí hình vẽ & đồ thị">
-        <option value="manual_plus_ai" selected>Hình vẽ: Ưu tiên khung cắt tay + AI</option>
-        <option value="manual_only">Hình vẽ: Chỉ dùng khung tôi cắt tay</option>
-      </select>
-
-      <!-- Exam Formatting Preset -->
-      <select id="examPresetSelect" class="bg-slate-800 border border-slate-700 text-pink-300 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none" title="Định dạng chuẩn đề thi Việt Nam">
-        <option value="standard" selected>Mẫu: Đề thi chuẩn (Đỏ A. B. C. D.)</option>
-        <option value="plain">Mẫu: Văn bản thường (Đen 100%)</option>
-      </select>
-
-      <!-- Formula Export Mode -->
-      <select id="mathModeSelect" class="bg-slate-800 border border-slate-700 text-amber-300 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none">
-        <option value="omml" selected>Công thức: Word Equation (OMML)</option>
-        <option value="latex">Công thức: LaTeX ($...$) cho MathType</option>
-      </select>
-
-      <!-- Fidelity Mode -->
-      <select id="fidelityModeSelect" class="bg-slate-800 border border-slate-700 text-emerald-300 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none">
-        <option value="verbatim100" selected>Nội dung: Giữ nguyên gốc 100%</option>
-        <option value="normalize">Nội dung: Chuẩn hóa nhẹ lỗi đánh máy</option>
-      </select>
-    </div>
-  </header>
-
-  <!-- ACTION & PAGE RANGE TOOLBAR -->
-  <div class="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
-    <div class="flex flex-wrap items-center gap-2">
-      <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5">
-        <span>📂 Chọn PDF / Ảnh</span>
-        <input id="fileInput" type="file" accept=".pdf,image/*" class="hidden" />
-      </label>
-      <span class="text-xs text-slate-500 hidden xl:inline">(Lật trang ◀ ▶ để khoanh hình, hoặc bấm nút <b>🔍 OCR vùng chọn</b>)</span>
-
-      <!-- PDF Page Navigation -->
-      <div id="pageNav" class="hidden items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 text-xs">
-        <button id="prevPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40" title="Trang trước (hoặc phím mũi tên trái)">◀</button>
-        <span id="pageIndicator" class="font-semibold px-1">Trang 1 / 1</span>
-        <button id="nextPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40" title="Trang sau (hoặc phím mũi tên phải)">▶</button>
-        <span id="pageCropBadge" class="hidden bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-1.5 py-0.5 rounded" title="Số hình đã đánh dấu cắt trên trang này">✂️ 0 hình</span>
-        <label class="ml-1 pl-2 border-l border-slate-300 flex items-center gap-1 cursor-pointer select-none text-slate-700 font-medium">
-          <input id="pickCurrentPageChk" type="checkbox" class="rounded text-blue-600" />
-          <span>Chọn trang này</span>
-        </label>
-      </div>
-
-      <!-- PDF Range Selector -->
-      <div id="rangeSelectorBox" class="hidden items-center gap-1.5 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 text-xs">
-        <span class="font-semibold text-indigo-900">Phạm vi:</span>
-        <select id="rangeModeSelect" class="bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-indigo-900 font-medium focus:outline-none">
-          <option value="range">Từ trang → đến trang</option>
-          <option value="custom">Chọn trang cụ thể</option>
-          <option value="all">Toàn bộ file PDF</option>
-        </select>
-
-        <!-- From - To inputs -->
-        <div id="fromToInputs" class="flex items-center gap-1">
-          <span>Từ</span>
-          <input id="fromPageInput" type="number" min="1" value="1" class="w-14 bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-center font-semibold" />
-          <span>đến</span>
-          <input id="toPageInput" type="number" min="1" value="1" class="w-14 bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-center font-semibold" />
-        </div>
-
-        <!-- Custom page list input -->
-        <div id="customPagesInputBox" class="hidden items-center gap-1">
-          <input id="customPagesInput" type="text" placeholder="VD: 1, 3, 5-8" class="w-32 bg-white border border-indigo-200 rounded px-2 py-0.5 font-medium" />
-        </div>
-      </div>
-    </div>
-
-    <!-- Conversion & Export Buttons -->
-    <div class="flex flex-wrap items-center gap-2">
-      <button id="convertCurrentBtn" type="button" disabled
-        class="bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1">
-        <span>⚡ Chuyển trang hiện tại</span>
-      </button>
-
-      <button id="convertBatchBtn" type="button" disabled
-        class="hidden bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1">
-        <span id="convertBatchLabel">📚 Chuyển các trang đã chọn</span>
-      </button>
-
-      <button id="stopBatchBtn" type="button"
-        class="hidden bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs px-3 py-2 rounded-lg shadow-sm transition">
-        <span>⏹️ Dừng</span>
-      </button>
-
-      <button id="exportDocxBtn" type="button" disabled
-        class="bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5">
-        <span>💾 Tải file Word (.docx)</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- STATUS BANNER -->
-  <div id="statusBar" class="hidden bg-blue-50 border-b border-blue-200 px-4 py-1.5 text-xs text-blue-800 flex items-center justify-between shrink-0">
-    <div class="flex items-center gap-2">
-      <span id="statusSpinner" class="animate-spin inline-block">⏳</span>
-      <span id="statusText" class="font-medium">Đang xử lí...</span>
-    </div>
-    <button id="closeStatusBtn" type="button" class="text-blue-600 hover:text-blue-900 font-bold px-1">✕</button>
-  </div>
-
-  <!-- MAIN SPLIT-SCREEN WORKSPACE -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
-    
-    <!-- LEFT PANE: SOURCE DOCUMENT & INTERACTIVE FIGURE CROPPER -->
-    <section class="flex flex-col border-r border-slate-300 bg-slate-200 overflow-hidden">
-      <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 flex flex-wrap items-center justify-between gap-1 text-xs shrink-0">
-        <span class="font-bold text-slate-700">1. TÀI LIỆU GỐC &amp; KHUNG CẮT</span>
-        <div class="flex items-center gap-1.5">
-          <div class="inline-flex rounded-md shadow-sm bg-white border border-slate-300 p-0.5">
-            <button id="toolCropFigBtn" type="button" class="px-2 py-0.5 rounded font-semibold bg-sky-600 text-white" title="Kéo chuột để khoanh vùng cắt hình/đồ thị">✂️ Cắt hình</button>
-            <button id="toolOcrRegionBtn" type="button" class="px-2 py-0.5 rounded font-medium text-slate-700 hover:bg-slate-100" title="Kéo chuột khoanh 1 câu hỏi/bảng bất kỳ để bóc tách ngay lập tức">🔍 OCR vùng chọn</button>
-          </div>
-          <label class="flex items-center gap-1 text-slate-600 cursor-pointer select-none" title="Tự động gọt bỏ khoảng trắng dư xung quanh hình cắt">
-            <input id="autoTrimChk" type="checkbox" checked class="rounded text-sky-600" />
-            <span>Gọt viền trắng</span>
-          </label>
-          <button id="clearBoxesBtn" type="button" class="text-red-600 hover:underline hidden font-medium ml-1">Xóa khung</button>
-        </div>
-      </div>
-
-      <div id="leftDropZone" class="flex-1 overflow-auto p-4 flex items-start justify-center relative">
-        <!-- Empty State -->
-        <div id="emptyPrompt" class="m-auto text-center max-w-md p-8 bg-white rounded-2xl shadow-sm border-2 border-dashed border-slate-300">
-          <div class="text-4xl mb-3">📄🖼️</div>
-          <h2 class="font-bold text-base text-slate-800 mb-1">Tải lên file PDF hoặc Ảnh đề thi / tài liệu</h2>
-          <p class="text-xs text-slate-500 leading-relaxed mb-4">
-            Hỗ trợ PDF nhiều trang, chọn phạm vi trang cần chuyển, dán ảnh chụp màn hình (<b>Ctrl+V</b>).<br/>
-            Giữ nguyên <b>100% nội dung</b>, <b>bảng gộp ô</b>, cắt sắc nét <b>đồ thị/hình vẽ</b> và xuất công thức <b>Equation / MathType</b>.
-          </p>
-          <label class="cursor-pointer inline-block bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow">
-            Chọn file từ máy tính
-            <input id="fileInputEmpty" type="file" accept=".pdf,image/*" class="hidden" />
-          </label>
-        </div>
-
-        <!-- Source + Overlay Canvas -->
-        <div id="canvasWrapper" class="canvas-wrapper hidden shadow-lg bg-white">
-          <canvas id="sourceCanvas"></canvas>
-          <canvas id="overlayCanvas"></canvas>
-        </div>
-      </div>
-    </section>
-
-    <!-- RIGHT PANE: LIVE A4 PREVIEW, MARKUP EDITOR & CROPPED FIGURES -->
-    <section class="flex flex-col bg-white overflow-hidden">
-      <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 flex items-center justify-between text-xs shrink-0">
-        <div class="flex items-center gap-1">
-          <button id="tabPreviewBtn" type="button" class="px-3 py-1 rounded font-bold bg-white text-blue-700 shadow-sm border border-slate-200">
-            2. Xem trước bản Word
-          </button>
-          <button id="tabEditorBtn" type="button" class="px-3 py-1 rounded font-medium text-slate-600 hover:bg-slate-200">
-            ✏️ Sửa nội dung &amp; LaTeX
-          </button>
-          <button id="tabFiguresBtn" type="button" class="px-3 py-1 rounded font-medium text-slate-600 hover:bg-slate-200">
-            🖼️ Hình / Đồ thị (<span id="figCountBadge">0</span>)
-          </button>
-        </div>
-        <button id="copyAllTextBtn" type="button" class="text-blue-600 hover:underline font-medium">📋 Copy nội dung</button>
-      </div>
-
-      <!-- Tab 1: Visual A4 Preview -->
-      <div id="previewPane" class="flex-1 overflow-auto p-6 bg-slate-50">
-        <div id="paperSheet" class="max-w-[210mm] min-h-[260mm] mx-auto bg-white shadow-md border border-slate-200 p-8 doc-preview">
-          <p class="text-slate-400 italic text-center mt-20">
-            Bản xem trước chuẩn khổ A4 (Times New Roman 13pt) sẽ hiển thị tại đây...
-          </p>
-        </div>
-      </div>
-
-      <!-- Tab 2: Markup & LaTeX Editor -->
-      <div id="editorPane" class="hidden flex-1 flex-col p-4 bg-slate-50 overflow-hidden">
-        <div class="text-xs text-slate-600 mb-2 flex justify-between items-center gap-2">
-          <span>Chỉnh sửa trực tiếp văn bản, bảng, vị trí ảnh (<code>[[FIG:mã_hình]]</code>) hoặc công thức <code>$...$</code>:</span>
-          <button id="applyEditBtn" type="button" class="bg-blue-600 text-white px-3 py-1 rounded font-semibold hover:bg-blue-700 shrink-0">Cập nhật Xem trước</button>
-        </div>
-        <textarea id="rawEditor" class="flex-1 w-full p-3 border border-slate-300 rounded-lg font-mono text-sm focus:outline-none focus:border-blue-500 resize-none" placeholder="Nội dung chuyển đổi sẽ hiện ở đây..."></textarea>
-      </div>
-
-      <!-- Tab 3: Cropped Figures Gallery -->
-      <div id="figuresPane" class="hidden flex-1 overflow-auto p-4 bg-slate-50">
-        <p class="text-xs text-slate-600 mb-3">
-          Các hình vẽ, mạch điện, đồ thị được cắt trực tiếp từ tài liệu gốc với độ phân giải cao. Bạn có thể kéo chuột trên ảnh bên trái để cắt thêm hình mới, sau đó chèn mã <code>[[FIG:mã_hình]]</code> vào bài.
-        </p>
-        <div id="figuresGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- API KEY HELP MODAL -->
-  <div id="helpModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl">
-      <div class="flex justify-between items-center border-b pb-3 mb-3">
-        <h3 class="font-bold text-base text-slate-800">Hướng dẫn lấy &amp; kiểm tra Gemini API Key</h3>
-        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
-      </div>
-      <ol class="list-decimal list-inside text-sm text-slate-700 space-y-2 mb-4">
-        <li>Truy cập <a href="https://aistudio.google.com/apikey" target="_blank" class="text-blue-600 underline font-semibold">Google AI Studio (aistudio.google.com/apikey)</a> và đăng nhập Gmail.</li>
-        <li>Bấm <b>Create API key</b> → chọn một project → sao chép chuỗi mã <code>AIzaSy...</code>.</li>
-        <li>Dán vào ô <b>API Key</b> trên thanh công cụ và bấm <b>Kiểm tra</b> để xác nhận kết nối thành công (mã được lưu cục bộ trong trình duyệt của bạn).</li>
-      </ol>
-      <div class="text-right">
-        <button id="okModalBtn" type="button" class="bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Đã hiểu</button>
-      </div>
-    </div>
-  </div>
-
-<script>
-  // Configure PDF.js worker
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
-
-  // --- APPLICATION STATE ---
-  const state = {
-    pdfDoc: null,
-    totalPages: 0,
-    currentPage: 1,
-    pagesData: {},      // pageNum -> { markup: string, figures: { [id]: { id, box, caption, dataUrl, page } } }
-    selectedPages: new Set(),
-    manualBoxes: [],
-    isDrawing: false,
-    startX: 0,
-    startY: 0,
-    currentRect: null,
-    figCounter: 1,
-    stopRequested: false
-  };
-
-  // --- DOM REFERENCES ---
-  const apiKeyBox = document.getElementById('apiKeyBox');
-  const apiKeyInput = document.getElementById('apiKeyInput');
-  const toggleKeyBtn = document.getElementById('toggleKeyBtn');
-  const testKeyBtn = document.getElementById('testKeyBtn');
-  const helpKeyBtn = document.getElementById('helpKeyBtn');
-  const helpModal = document.getElementById('helpModal');
-  const closeModalBtn = document.getElementById('closeModalBtn');
-  const okModalBtn = document.getElementById('okModalBtn');
-
-  const modelSelect = document.getElementById('modelSelect');
-  const cropModeSelect = document.getElementById('cropModeSelect');
-  const examPresetSelect = document.getElementById('examPresetSelect');
-  const mathModeSelect = document.getElementById('mathModeSelect');
-  const fidelityModeSelect = document.getElementById('fidelityModeSelect');
-
-  const toolCropFigBtn = document.getElementById('toolCropFigBtn');
-  const toolOcrRegionBtn = document.getElementById('toolOcrRegionBtn');
-  const autoTrimChk = document.getElementById('autoTrimChk');
-  let activeLeftTool = 'crop_fig'; // 'crop_fig' | 'ocr_region'
-
-  toolCropFigBtn.addEventListener('click', () => {
-    activeLeftTool = 'crop_fig';
-    toolCropFigBtn.className = 'px-2 py-0.5 rounded font-semibold bg-sky-600 text-white';
-    toolOcrRegionBtn.className = 'px-2 py-0.5 rounded font-medium text-slate-700 hover:bg-slate-100';
-  });
-
-  toolOcrRegionBtn.addEventListener('click', () => {
-    activeLeftTool = 'ocr_region';
-    toolOcrRegionBtn.className = 'px-2 py-0.5 rounded font-semibold bg-amber-600 text-white';
-    toolCropFigBtn.className = 'px-2 py-0.5 rounded font-medium text-slate-700 hover:bg-slate-100';
-  });
-
-  const fileInput = document.getElementById('fileInput');
-  const fileInputEmpty = document.getElementById('fileInputEmpty');
-  const leftDropZone = document.getElementById('leftDropZone');
-  const emptyPrompt = document.getElementById('emptyPrompt');
-  const canvasWrapper = document.getElementById('canvasWrapper');
-  const sourceCanvas = document.getElementById('sourceCanvas');
-  const overlayCanvas = document.getElementById('overlayCanvas');
-
-  const pageNav = document.getElementById('pageNav');
-  const prevPageBtn = document.getElementById('prevPageBtn');
-  const nextPageBtn = document.getElementById('nextPageBtn');
-  const pageIndicator = document.getElementById('pageIndicator');
-  const pageCropBadge = document.getElementById('pageCropBadge');
-  const pickCurrentPageChk = document.getElementById('pickCurrentPageChk');
-
-  const rangeSelectorBox = document.getElementById('rangeSelectorBox');
-  const rangeModeSelect = document.getElementById('rangeModeSelect');
-  const fromToInputs = document.getElementById('fromToInputs');
-  const fromPageInput = document.getElementById('fromPageInput');
-  const toPageInput = document.getElementById('toPageInput');
-  const customPagesInputBox = document.getElementById('customPagesInputBox');
-  const customPagesInput = document.getElementById('customPagesInput');
-
-  const convertCurrentBtn = document.getElementById('convertCurrentBtn');
-  const convertBatchBtn = document.getElementById('convertBatchBtn');
-  const convertBatchLabel = document.getElementById('convertBatchLabel');
-  const stopBatchBtn = document.getElementById('stopBatchBtn');
-  const exportDocxBtn = document.getElementById('exportDocxBtn');
-
-  const statusBar = document.getElementById('statusBar');
-  const statusText = document.getElementById('statusText');
-  const statusSpinner = document.getElementById('statusSpinner');
-  const closeStatusBtn = document.getElementById('closeStatusBtn');
-
-  const tabPreviewBtn = document.getElementById('tabPreviewBtn');
-  const tabEditorBtn = document.getElementById('tabEditorBtn');
-  const tabFiguresBtn = document.getElementById('tabFiguresBtn');
-  const previewPane = document.getElementById('previewPane');
-  const editorPane = document.getElementById('editorPane');
-  const figuresPane = document.getElementById('figuresPane');
-  const paperSheet = document.getElementById('paperSheet');
-  const rawEditor = document.getElementById('rawEditor');
-  const applyEditBtn = document.getElementById('applyEditBtn');
-  const figuresGrid = document.getElementById('figuresGrid');
-  const figCountBadge = document.getElementById('figCountBadge');
-  const clearBoxesBtn = document.getElementById('clearBoxesBtn');
-  const copyAllTextBtn = document.getElementById('copyAllTextBtn');
-
-  // --- API KEY & STATUS HELPERS ---
-  const savedKey = localStorage.getItem('gemini_ocr_api_key');
-  if (savedKey) apiKeyInput.value = savedKey;
-
-  apiKeyInput.addEventListener('input', () => {
-    apiKeyBox.classList.remove('border-red-500', 'ring-2', 'ring-red-500');
-    localStorage.setItem('gemini_ocr_api_key', apiKeyInput.value.trim());
-  });
-
-  toggleKeyBtn.addEventListener('click', () => {
-    apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
-  });
-
-  helpKeyBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
-  closeModalBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
-  okModalBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
-  closeStatusBtn.addEventListener('click', () => statusBar.classList.add('hidden'));
-
-  function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-  function showStatus(msg, spinning = true, isError = false) {
-    statusBar.classList.remove(
-      'hidden',
-      'bg-blue-50', 'border-blue-200', 'text-blue-800',
-      'bg-red-50', 'border-red-200', 'text-red-800',
-      'bg-emerald-50', 'border-emerald-200', 'text-emerald-800'
-    );
-    if (isError) {
-      statusBar.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
-    } else if (!spinning) {
-      statusBar.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
-    } else {
-      statusBar.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-800');
-    }
-    statusText.textContent = msg;
-    statusSpinner.style.display = spinning ? 'inline-block' : 'none';
-  }
-
-  // Unified Gemini API Caller with Exponential Backoff & Automatic Model Fallback
-  async function callGeminiEndpoint(model, apiKey, requestBody) {
-    const candidateModels = apiKey
-      ? Array.from(new Set([model, 'gemini-3.8-flash', 'gemini-2.5-flash']))
-      : ['gemini-3-flash-preview'];
-
-    const maxRetries = 4;
-    const backoffDelays = [1500, 3500, 7000, 14000];
-    let lastError = null;
-
-    for (const activeModel of candidateModels) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-      for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(requestBody)
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          const candidate = data.candidates?.[0];
-          const text = candidate?.content?.parts?.map(p => p.text || '').join('').trim();
-
-          if (text) {
-            return data;
-          }
-
-          const finishReason = candidate?.finishReason || data.promptFeedback?.blockReason || 'EMPTY_RESPONSE';
-          if (attempt < maxRetries) {
-            const waitMs = backoffDelays[attempt];
-            showStatus(`Trang phức tạp (${finishReason}), đang tự động phân tích lại (lần ${attempt + 1}/${maxRetries})...`, true, false);
-            await sleep(waitMs);
-            continue;
-          }
-          lastError = new Error(`API trả về rỗng (${finishReason}). Hãy thử giảm độ phân giải trang hoặc kiểm tra lại.`);
-          break;
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF & Ảnh → Word Pro (Giữ nguyên Bảng, Đồ thị & Equation/MathType)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PDF.js để đọc & kết xuất PDF độ phân giải cao -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- JSZip để đóng gói file Word (.docx) chuẩn OpenXML -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- KaTeX để hiển thị công thức Toán/Lí sắc nét trên bản xem trước -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
         }
-
-        const errData = await response.json().catch(() => ({}));
-        const rawMsg = errData.error?.message || `HTTP ${response.status}`;
-
-        // Auto-fallback to next model if selected model is deprecated/unavailable
-        if (rawMsg.toLowerCase().includes('no longer available') || response.status === 404) {
-          lastError = new Error(rawMsg);
-          break;
+        /* Trang xem trước chuẩn khổ A4 Times New Roman 13pt */
+        .a4-paper {
+            font-family: "Times New Roman", Times, serif;
+            font-size: 13pt;
+            line-height: 1.45;
+            color: #000000;
+            background: #ffffff;
+            width: 100%;
+            max-width: 210mm;
+            min-height: 260mm;
+            margin: 0 auto;
+            padding: 18mm 18mm;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+            border: 1px solid #e2e8f0;
         }
-
-        // Retry gracefully on rate-limit (429) or temporary overload (503)
-        if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {
-          const waitMs = backoffDelays[attempt];
-          showStatus(`Hệ thống đang bận / giới hạn tốc độ, tự động thử lại sau ${Math.round(waitMs / 1000)} giây (lần ${attempt + 1}/${maxRetries})...`, true, false);
-          await sleep(waitMs);
-          continue;
-        }
-
-        if (response.status === 403 || rawMsg.toLowerCase().includes('permission denied')) {
-          throw new Error('API Key bị từ chối quyền (403). Hãy kiểm tra lại mã Key hoặc tạo Key mới tại aistudio.google.com/apikey.');
-        }
-        if (response.status === 400 && rawMsg.toLowerCase().includes('api key')) {
-          throw new Error('API Key không hợp lệ. Vui lòng dán đúng mã từ Google AI Studio.');
-        }
-        throw new Error(rawMsg);
-      }
-    }
-
-    throw lastError || new Error('Không thể kết nối tới model Gemini.');
-  }
-
-  testKeyBtn.addEventListener('click', async () => {
-    const apiKey = apiKeyInput.value.trim();
-    const model = modelSelect.value;
-    try {
-      testKeyBtn.disabled = true;
-      showStatus('Đang kiểm tra kết nối Gemini API...', true, false);
-      await callGeminiEndpoint(model, apiKey, {
-        contents: [{ parts: [{ text: 'OK' }] }],
-        generationConfig: { maxOutputTokens: 5 }
-      });
-      apiKeyBox.classList.remove('border-red-500', 'ring-2', 'ring-red-500');
-      apiKeyBox.classList.add('border-emerald-500');
-      showStatus(`Kết nối thành công (${apiKey ? model : 'gemini-3-flash-preview'})! Sẵn sàng chuyển đổi.`, false, false);
-    } catch (err) {
-      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-500');
-      showStatus(`Kiểm tra thất bại: ${err.message}`, false, true);
-    } finally {
-      testKeyBtn.disabled = false;
-    }
-  });
-
-  // --- TABS SWITCHING ---
-  function switchTab(tab) {
-    [tabPreviewBtn, tabEditorBtn, tabFiguresBtn].forEach(btn => {
-      btn.className = 'px-3 py-1 rounded font-medium text-slate-600 hover:bg-slate-200';
-    });
-    previewPane.classList.add('hidden');
-    editorPane.classList.add('hidden');
-    editorPane.classList.remove('flex');
-    figuresPane.classList.add('hidden');
-
-    if (tab === 'preview') {
-      tabPreviewBtn.className = 'px-3 py-1 rounded font-bold bg-white text-blue-700 shadow-sm border border-slate-200';
-      previewPane.classList.remove('hidden');
-    } else if (tab === 'editor') {
-      tabEditorBtn.className = 'px-3 py-1 rounded font-bold bg-white text-blue-700 shadow-sm border border-slate-200';
-      editorPane.classList.remove('hidden');
-      editorPane.classList.add('flex');
-    } else if (tab === 'figures') {
-      tabFiguresBtn.className = 'px-3 py-1 rounded font-bold bg-white text-blue-700 shadow-sm border border-slate-200';
-      figuresPane.classList.remove('hidden');
-    }
-  }
-
-  tabPreviewBtn.addEventListener('click', () => switchTab('preview'));
-  tabEditorBtn.addEventListener('click', () => switchTab('editor'));
-  tabFiguresBtn.addEventListener('click', () => switchTab('figures'));
-
-  // --- FILE LOADING (PDF / IMAGE / DRAG-DROP / PASTE) ---
-  fileInput.addEventListener('change', e => e.target.files[0] && handleFile(e.target.files[0]));
-  fileInputEmpty.addEventListener('change', e => e.target.files[0] && handleFile(e.target.files[0]));
-
-  leftDropZone.addEventListener('dragover', e => {
-    e.preventDefault();
-    leftDropZone.classList.add('bg-blue-100');
-  });
-  leftDropZone.addEventListener('dragleave', () => leftDropZone.classList.remove('bg-blue-100'));
-  leftDropZone.addEventListener('drop', e => {
-    e.preventDefault();
-    leftDropZone.classList.remove('bg-blue-100');
-    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
-  });
-
-  window.addEventListener('paste', e => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) handleFile(file);
-        break;
-      }
-    }
-  });
-
-  async function handleFile(file) {
-    state.pagesData = {};
-    state.selectedPages = new Set();
-    state.manualBoxes = [];
-    state.figCounter = 1;
-    updateFiguresGallery();
-    renderAllPagesPreview();
-    exportDocxBtn.disabled = true;
-
-    if (file.type === 'application/pdf') {
-      showStatus('Đang tải file PDF độ nét cao...', true, false);
-      const arrayBuffer = await file.arrayBuffer();
-      state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      state.totalPages = state.pdfDoc.numPages;
-      state.currentPage = 1;
-
-      pageNav.classList.remove('hidden');
-      pageNav.classList.add('flex');
-
-      if (state.totalPages > 1) {
-        rangeSelectorBox.classList.remove('hidden');
-        rangeSelectorBox.classList.add('flex');
-        convertBatchBtn.classList.remove('hidden');
-        convertBatchBtn.disabled = false;
-        fromPageInput.max = state.totalPages;
-        toPageInput.max = state.totalPages;
-        fromPageInput.value = 1;
-        toPageInput.value = Math.min(3, state.totalPages);
-        updateBatchButtonLabel();
-      } else {
-        rangeSelectorBox.classList.add('hidden');
-        convertBatchBtn.classList.add('hidden');
-      }
-
-      await renderPdfPage(1);
-      showStatus(`Đã tải PDF (${state.totalPages} trang). Chọn phạm vi trang hoặc bấm "Chuyển trang hiện tại"!`, false, false);
-    } else if (file.type.startsWith('image/')) {
-      state.pdfDoc = null;
-      state.totalPages = 1;
-      state.currentPage = 1;
-      pageNav.classList.add('hidden');
-      rangeSelectorBox.classList.add('hidden');
-      convertBatchBtn.classList.add('hidden');
-
-      const img = new Image();
-      img.onload = () => {
-        const scale = img.width < 1000 ? 1.5 : 1.0;
-        sourceCanvas.width = Math.round(img.width * scale);
-        sourceCanvas.height = Math.round(img.height * scale);
-        const ctx = sourceCanvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, sourceCanvas.width, sourceCanvas.height);
-        ctx.drawImage(img, 0, 0, sourceCanvas.width, sourceCanvas.height);
-
-        syncOverlayCanvas();
-        emptyPrompt.classList.add('hidden');
-        canvasWrapper.classList.remove('hidden');
-        convertCurrentBtn.disabled = false;
-        showStatus('Đã tải ảnh lên. Bấm "Chuyển trang hiện tại" để bắt đầu!', false, false);
-      };
-      img.src = URL.createObjectURL(file);
-    }
-  }
-
-  async function renderPdfPage(pageNum) {
-    const page = await state.pdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 2.5 });
-    sourceCanvas.width = viewport.width;
-    sourceCanvas.height = viewport.height;
-    const ctx = sourceCanvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, sourceCanvas.width, sourceCanvas.height);
-
-    await page.render({ canvasContext: ctx, viewport }).promise;
-    syncOverlayCanvas();
-
-    emptyPrompt.classList.add('hidden');
-    canvasWrapper.classList.remove('hidden');
-    convertCurrentBtn.disabled = false;
-    pageIndicator.textContent = `Trang ${pageNum} / ${state.totalPages}`;
-    prevPageBtn.disabled = pageNum <= 1;
-    nextPageBtn.disabled = pageNum >= state.totalPages;
-    pickCurrentPageChk.checked = state.selectedPages.has(pageNum);
-
-    // Restore boxes if already processed or pre-cropped on this page
-    const savedPage = state.pagesData[pageNum];
-    state.manualBoxes = savedPage ? Object.values(savedPage.figures) : [];
-    redrawOverlay();
-  }
-
-  prevPageBtn.addEventListener('click', () => {
-    if (state.currentPage > 1) {
-      state.currentPage--;
-      renderPdfPage(state.currentPage);
-    }
-  });
-
-  nextPageBtn.addEventListener('click', () => {
-    if (state.currentPage < state.totalPages) {
-      state.currentPage++;
-      renderPdfPage(state.currentPage);
-    }
-  });
-
-  // Keyboard shortcuts Left/Right arrows to browse pages quickly while pre-cropping figures
-  window.addEventListener('keydown', e => {
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-    if (!state.pdfDoc) return;
-    if (e.key === 'ArrowLeft' && state.currentPage > 1) {
-      state.currentPage--;
-      renderPdfPage(state.currentPage);
-    } else if (e.key === 'ArrowRight' && state.currentPage < state.totalPages) {
-      state.currentPage++;
-      renderPdfPage(state.currentPage);
-    }
-  });
-
-  // --- PDF PAGE RANGE SELECTION ---
-  rangeModeSelect.addEventListener('change', () => {
-    const mode = rangeModeSelect.value;
-    fromToInputs.classList.toggle('hidden', mode !== 'range');
-    fromToInputs.classList.toggle('flex', mode === 'range');
-    customPagesInputBox.classList.toggle('hidden', mode !== 'custom');
-    customPagesInputBox.classList.toggle('flex', mode === 'custom');
-    updateBatchButtonLabel();
-  });
-
-  fromPageInput.addEventListener('input', updateBatchButtonLabel);
-  toPageInput.addEventListener('input', updateBatchButtonLabel);
-  customPagesInput.addEventListener('input', () => {
-    const pages = parseCustomPagesString(customPagesInput.value, state.totalPages);
-    state.selectedPages = new Set(pages);
-    pickCurrentPageChk.checked = state.selectedPages.has(state.currentPage);
-    updateBatchButtonLabel();
-  });
-
-  pickCurrentPageChk.addEventListener('change', () => {
-    if (pickCurrentPageChk.checked) {
-      state.selectedPages.add(state.currentPage);
-    } else {
-      state.selectedPages.delete(state.currentPage);
-    }
-    rangeModeSelect.value = 'custom';
-    fromToInputs.classList.add('hidden');
-    fromToInputs.classList.remove('flex');
-    customPagesInputBox.classList.remove('hidden');
-    customPagesInputBox.classList.add('flex');
-    customPagesInput.value = formatPagesList(Array.from(state.selectedPages));
-    updateBatchButtonLabel();
-  });
-
-  function parseCustomPagesString(str, maxPage) {
-    const result = new Set();
-    const parts = str.split(/[,;]+/);
-    for (const part of parts) {
-      const p = part.trim();
-      if (!p) continue;
-      const rangeMatch = p.match(/^(\d+)\s*-\s*(\d+)$/);
-      if (rangeMatch) {
-        let a = Math.max(1, Math.min(maxPage, parseInt(rangeMatch[1], 10)));
-        let b = Math.max(1, Math.min(maxPage, parseInt(rangeMatch[2], 10)));
-        if (a > b) [a, b] = [b, a];
-        for (let i = a; i <= b; i++) result.add(i);
-      } else if (/^\d+$/.test(p)) {
-        const num = parseInt(p, 10);
-        if (num >= 1 && num <= maxPage) result.add(num);
-      }
-    }
-    return Array.from(result).sort((a, b) => a - b);
-  }
-
-  function formatPagesList(sortedPages) {
-    sortedPages.sort((a, b) => a - b);
-    return sortedPages.join(', ');
-  }
-
-  function getTargetPagesList() {
-    if (!state.pdfDoc) return [1];
-    const mode = rangeModeSelect.value;
-    if (mode === 'all') {
-      return Array.from({ length: state.totalPages }, (_, i) => i + 1);
-    }
-    if (mode === 'range') {
-      let a = Math.max(1, Math.min(state.totalPages, parseInt(fromPageInput.value || '1', 10)));
-      let b = Math.max(1, Math.min(state.totalPages, parseInt(toPageInput.value || String(state.totalPages), 10)));
-      if (a > b) [a, b] = [b, a];
-      const arr = [];
-      for (let i = a; i <= b; i++) arr.push(i);
-      return arr;
-    }
-    return parseCustomPagesString(customPagesInput.value, state.totalPages);
-  }
-
-  function updateBatchButtonLabel() {
-    const pages = getTargetPagesList();
-    if (pages.length === 0) {
-      convertBatchLabel.textContent = '📚 Chưa chọn trang nào';
-      convertBatchBtn.disabled = true;
-    } else {
-      convertBatchLabel.textContent = `📚 Chuyển ${pages.length} trang đã chọn`;
-      convertBatchBtn.disabled = false;
-    }
-  }
-
-  // --- INTERACTIVE MANUAL CROPPER ON OVERLAY CANVAS ---
-  function syncOverlayCanvas() {
-    overlayCanvas.width = sourceCanvas.width;
-    overlayCanvas.height = sourceCanvas.height;
-    sourceCanvas.style.maxWidth = '100%';
-    sourceCanvas.style.height = 'auto';
-    overlayCanvas.style.width = '100%';
-    overlayCanvas.style.height = '100%';
-  }
-
-  function getCanvasCoords(clientX, clientY) {
-    const rect = overlayCanvas.getBoundingClientRect();
-    const scaleX = overlayCanvas.width / rect.width;
-    const scaleY = overlayCanvas.height / rect.height;
-    return {
-      x: (clientX - rect.left) * scaleX,
-      y: (clientY - rect.top) * scaleY
-    };
-  }
-
-  function beginCrop(clientX, clientY) {
-    if (canvasWrapper.classList.contains('hidden')) return;
-    const pt = getCanvasCoords(clientX, clientY);
-    state.isDrawing = true;
-    state.startX = pt.x;
-    state.startY = pt.y;
-    state.currentRect = null;
-  }
-
-  function moveCrop(clientX, clientY) {
-    if (!state.isDrawing) return;
-    const pt = getCanvasCoords(clientX, clientY);
-    state.currentRect = {
-      x: Math.min(state.startX, pt.x),
-      y: Math.min(state.startY, pt.y),
-      w: Math.abs(pt.x - state.startX),
-      h: Math.abs(pt.y - state.startY)
-    };
-    redrawOverlay();
-  }
-
-  function endCrop() {
-    if (!state.isDrawing) return;
-    state.isDrawing = false;
-    if (state.currentRect && state.currentRect.w > 20 && state.currentRect.h > 20) {
-      const r = state.currentRect;
-      const box1000 = [
-        Math.round((r.y / sourceCanvas.height) * 1000),
-        Math.round((r.x / sourceCanvas.width) * 1000),
-        Math.round(((r.y + r.h) / sourceCanvas.height) * 1000),
-        Math.round(((r.x + r.w) / sourceCanvas.width) * 1000)
-      ];
-
-      if (activeLeftTool === 'ocr_region') {
-        // Snip-to-OCR mode (like desktop PDF2DOCX region grabber)
-        const regionDataUrl = cropFromSourceCanvas(box1000, 6, false);
-        state.currentRect = null;
-        redrawOverlay();
-        ocrCustomRegionDataUrl(regionDataUrl);
-        return;
-      }
-
-      const figId = `fig_p${state.currentPage}_${state.figCounter++}`;
-      const doTrim = autoTrimChk ? autoTrimChk.checked : true;
-      const dataUrl = cropFromSourceCanvas(box1000, 4, doTrim);
-      const figObj = { id: figId, box: box1000, caption: `Hình ${figId}`, dataUrl, page: state.currentPage, isManual: true };
-
-      if (!state.pagesData[state.currentPage]) {
-        state.pagesData[state.currentPage] = { markup: '', figures: {} };
-      }
-      state.pagesData[state.currentPage].figures[figId] = figObj;
-      state.manualBoxes.push(figObj);
-
-      // If page was already converted, append placeholder; otherwise keep it pre-marked for AI placement
-      if (state.pagesData[state.currentPage].markup) {
-        state.pagesData[state.currentPage].markup += `\n\n[[FIG:${figId}]]`;
-        renderAllPagesPreview();
-        exportDocxBtn.disabled = false;
-      }
-      updateFiguresGallery();
-      const totalOnPage = state.manualBoxes.length;
-      showStatus(`Đã đánh dấu vùng cắt [${figId}] trên Trang ${state.currentPage} (tổng ${totalOnPage} hình). Khi bấm Chuyển, AI sẽ đặt hình này đúng vị trí!`, false, false);
-    }
-    state.currentRect = null;
-    redrawOverlay();
-  }
-
-  overlayCanvas.addEventListener('mousedown', e => beginCrop(e.clientX, e.clientY));
-  overlayCanvas.addEventListener('mousemove', e => moveCrop(e.clientX, e.clientY));
-  overlayCanvas.addEventListener('mouseup', () => endCrop());
-  overlayCanvas.addEventListener('touchstart', e => {
-    if (e.touches[0]) {
-      e.preventDefault();
-      beginCrop(e.touches[0].clientX, e.touches[0].clientY);
-    }
-  }, { passive: false });
-  overlayCanvas.addEventListener('touchmove', e => {
-    if (e.touches[0]) {
-      e.preventDefault();
-      moveCrop(e.touches[0].clientX, e.touches[0].clientY);
-    }
-  }, { passive: false });
-  overlayCanvas.addEventListener('touchend', () => endCrop());
-
-  clearBoxesBtn.addEventListener('click', () => {
-    state.manualBoxes = [];
-    if (state.pagesData[state.currentPage]) {
-      state.pagesData[state.currentPage].figures = {};
-    }
-    redrawOverlay();
-    updateFiguresGallery();
-    renderAllPagesPreview();
-  });
-
-  function redrawOverlay() {
-    const ctx = overlayCanvas.getContext('2d');
-    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-
-    const count = state.manualBoxes.length;
-    clearBoxesBtn.classList.toggle('hidden', count === 0);
-    if (pageCropBadge) {
-      pageCropBadge.classList.toggle('hidden', count === 0);
-      pageCropBadge.textContent = `✂️ ${count} hình`;
-    }
-
-    state.manualBoxes.forEach(item => {
-      const [ymin, xmin, ymax, xmax] = item.box;
-      const x = (xmin / 1000) * overlayCanvas.width;
-      const y = (ymin / 1000) * overlayCanvas.height;
-      const w = ((xmax - xmin) / 1000) * overlayCanvas.width;
-      const h = ((ymax - ymin) / 1000) * overlayCanvas.height;
-
-      const isUserBox = Boolean(item.isManual);
-      const strokeColor = isUserBox ? '#0284c7' : '#059669';
-      const fillColor = isUserBox ? 'rgba(2, 132, 199, 0.14)' : 'rgba(16, 185, 129, 0.12)';
-
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 4]);
-      ctx.strokeRect(x, y, w, h);
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = fillColor;
-      ctx.fillRect(x, y, w, h);
-
-      const labelText = isUserBox ? `✂️ ${item.id}` : item.id;
-      ctx.fillStyle = strokeColor;
-      ctx.fillRect(x, Math.max(0, y - 24), Math.max(135, labelText.length * 9 + 14), 24);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(labelText, x + 6, Math.max(17, y - 6));
-    });
-
-    if (state.currentRect) {
-      const r = state.currentRect;
-      const isOcrTool = activeLeftTool === 'ocr_region';
-      ctx.strokeStyle = isOcrTool ? '#d97706' : '#2563eb';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-      ctx.fillStyle = isOcrTool ? 'rgba(217, 119, 6, 0.15)' : 'rgba(37, 99, 235, 0.15)';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-    }
-  }
-
-  function cropFromSourceCanvas(box1000, paddingPx = 8, autoTrim = false) {
-    const [ymin, xmin, ymax, xmax] = box1000;
-    const x = Math.max(0, Math.floor((xmin / 1000) * sourceCanvas.width) - paddingPx);
-    const y = Math.max(0, Math.floor((ymin / 1000) * sourceCanvas.height) - paddingPx);
-    const right = Math.min(sourceCanvas.width, Math.ceil((xmax / 1000) * sourceCanvas.width) + paddingPx);
-    const bottom = Math.min(sourceCanvas.height, Math.ceil((ymax / 1000) * sourceCanvas.height) + paddingPx);
-    const w = Math.max(10, right - x);
-    const h = Math.max(10, bottom - y);
-
-    const temp = document.createElement('canvas');
-    temp.width = w;
-    temp.height = h;
-    const tctx = temp.getContext('2d');
-    tctx.fillStyle = '#ffffff';
-    tctx.fillRect(0, 0, w, h);
-    tctx.drawImage(sourceCanvas, x, y, w, h, 0, 0, w, h);
-
-    if (!autoTrim) return temp.toDataURL('image/png');
-
-    // Auto-trim excess white margin around diagram/graph (like PDF2DOCX V3)
-    const imgData = tctx.getImageData(0, 0, w, h).data;
-    let top = h, left = w, bottomTrim = 0, rightTrim = 0;
-    let foundInk = false;
-    for (let py = 0; py < h; py++) {
-      for (let px = 0; px < w; px++) {
-        const idx = (py * w + px) * 4;
-        if (imgData[idx] < 245 || imgData[idx + 1] < 245 || imgData[idx + 2] < 245) {
-          foundInk = true;
-          if (py < top) top = py;
-          if (py > bottomTrim) bottomTrim = py;
-          if (px < left) left = px;
-          if (px > rightTrim) rightTrim = px;
-        }
-      }
-    }
-    if (!foundInk || rightTrim <= left || bottomTrim <= top) return temp.toDataURL('image/png');
-
-    const pad = 6;
-    const tx = Math.max(0, left - pad);
-    const ty = Math.max(0, top - pad);
-    const tw = Math.min(w - tx, (rightTrim - left + 1) + pad * 2);
-    const th = Math.min(h - ty, (bottomTrim - top + 1) + pad * 2);
-
-    const trimmedCanvas = document.createElement('canvas');
-    trimmedCanvas.width = tw;
-    trimmedCanvas.height = th;
-    const trCtx = trimmedCanvas.getContext('2d');
-    trCtx.fillStyle = '#ffffff';
-    trCtx.fillRect(0, 0, tw, th);
-    trCtx.drawImage(temp, tx, ty, tw, th, 0, 0, tw, th);
-    return trimmedCanvas.toDataURL('image/png');
-  }
-
-  async function ocrCustomRegionDataUrl(regionDataUrl) {
-    try {
-      showStatus('Đang bóc tách riêng vùng vừa khoanh chọn...', true, false);
-      const base64Region = regionDataUrl.split(',')[1];
-      const apiKey = apiKeyInput.value.trim();
-      const model = modelSelect.value;
-
-      const promptText = `Bạn là hệ thống bóc tách đề thi Toán / Vật lí / KHTN Việt Nam sang định dạng chuẩn Word.
-Hãy trích xuất chính xác 100% nội dung trong vùng ảnh được khoanh chọn này:
-- Toàn bộ công thức, biến số, chỉ số trên/dưới, phân số, căn thức, vectơ, chữ cái Hy Lạp bọc trong $ ... $ (tách riêng chữ tiếng Việt và đơn vị đo m/s, m/s^2, kg, N, cm... ra ngoài cặp dấu $).
-- Giữ nguyên bảng biểu (dùng bảng Markdown | cột 1 | cột 2 |) và chữ đậm **...**, chữ nghiêng *...*.
-- Chỉ trả về nội dung đã trích xuất, không giải thích thêm.`;
-
-      const result = await callGeminiEndpoint(model, apiKey, {
-        contents: [{
-          parts: [
-            { text: promptText },
-            { inline_data: { mime_type: 'image/png', data: base64Region } }
-          ]
-        }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 8192,
-          thinkingConfig: { thinkingBudget: 0 }
-        }
-      });
-
-      const extracted = result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-      if (!extracted) throw new Error('Không nhận diện được nội dung trong vùng chọn.');
-
-      const p = state.currentPage;
-      if (!state.pagesData[p]) state.pagesData[p] = { markup: '', figures: {} };
-      state.pagesData[p].markup = state.pagesData[p].markup
-        ? `${state.pagesData[p].markup}\n\n${extracted}`
-        : extracted;
-
-      renderAllPagesPreview();
-      exportDocxBtn.disabled = false;
-      showStatus('Đã bóc tách và nối vùng chọn vào bản Word bên phải!', false, false);
-    } catch (err) {
-      showStatus(`Lỗi OCR vùng chọn: ${err.message}`, false, true);
-    }
-  }
-
-  function getOptimizedApiImageBase64() {
-    const maxDim = 1800;
-    const w = sourceCanvas.width;
-    const h = sourceCanvas.height;
-    if (w <= maxDim && h <= maxDim) {
-      return sourceCanvas.toDataURL('image/jpeg', 0.88).split(',')[1];
-    }
-    const ratio = maxDim / Math.max(w, h);
-    const tmp = document.createElement('canvas');
-    tmp.width = Math.round(w * ratio);
-    tmp.height = Math.round(h * ratio);
-    const ctx = tmp.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, tmp.width, tmp.height);
-    ctx.drawImage(sourceCanvas, 0, 0, tmp.width, tmp.height);
-    return tmp.toDataURL('image/jpeg', 0.88).split(',')[1];
-  }
-
-  // --- GEMINI VISION API CALL ---
-  function serializeTableBlock(rows) {
-    if (!Array.isArray(rows) || rows.length === 0) return '';
-    const hasCustomAttrs = rows.some(r =>
-      Array.isArray(r) && r.some(c => typeof c === 'object' && c !== null && (
-        (c.colspan || 1) > 1 || (c.rowspan || 1) > 1 || (c.bg && c.bg.trim()) || (c.align && c.align !== 'left')
-      ))
-    );
-
-    if (!hasCustomAttrs) {
-      const colCount = Math.max(...rows.map(r => r.length));
-      const normRows = rows.map(r => {
-        const copy = [...r];
-        while (copy.length < colCount) copy.push('');
-        return copy.map(cell => {
-          const txt = typeof cell === 'object' && cell !== null ? (cell.text || '') : String(cell || '');
-          return txt.replace(/\n/g, ' <br> ').trim();
-        });
-      });
-      const lines = [
-        '| ' + normRows[0].join(' | ') + ' |',
-        '| ' + Array(colCount).fill('---').join(' | ') + ' |'
-      ];
-      for (let i = 1; i < normRows.length; i++) {
-        lines.push('| ' + normRows[i].join(' | ') + ' |');
-      }
-      return lines.join('\n');
-    }
-
-    let html = '<table>\n';
-    rows.forEach((r, rIdx) => {
-      html += '  <tr>\n';
-      const tag = rIdx === 0 ? 'th' : 'td';
-      (r || []).forEach(c => {
-        const obj = typeof c === 'object' && c !== null ? c : { text: String(c || '') };
-        const cs = obj.colspan && obj.colspan > 1 ? ` colspan="${obj.colspan}"` : '';
-        const rs = obj.rowspan && obj.rowspan > 1 ? ` rowspan="${obj.rowspan}"` : '';
-        const bgClean = (obj.bg || '').replace(/[^#a-zA-Z0-9]/g, '');
-        const alignClean = ['left', 'center', 'right', 'justify'].includes(obj.align) ? obj.align : '';
-        const styleParts = [];
-        if (bgClean) styleParts.push(`background-color:${bgClean}`);
-        if (alignClean) styleParts.push(`text-align:${alignClean}`);
-        const styleAttr = styleParts.length > 0 ? ` style="${styleParts.join(';')}"` : '';
-        const txt = (obj.text || '').replace(/\n/g, '<br/>').trim();
-        html += `    <${tag}${cs}${rs}${styleAttr}>${txt}</${tag}>\n`;
-      });
-      html += '  </tr>\n';
-    });
-    html += '</table>';
-    return html;
-  }
-
-  async function processCurrentPageWithGemini(pageNum) {
-    const apiKey = apiKeyInput.value.trim();
-    const model = modelSelect.value;
-    const cropMode = cropModeSelect ? cropModeSelect.value : 'manual_plus_ai';
-    const fidelity = fidelityModeSelect.value;
-    const base64Image = getOptimizedApiImageBase64();
-
-    // Preserve pre-cropped manual figures on this page before calling AI
-    const existingPageData = state.pagesData[pageNum] || { markup: '', figures: {} };
-    const preCroppedFigures = {};
-    Object.values(existingPageData.figures).forEach(f => {
-      if (f.isManual) preCroppedFigures[f.id] = f;
-    });
-    const manualList = Object.values(preCroppedFigures);
-
-    const fidelityInstruction = fidelity === 'verbatim100'
-      ? 'GIỮ NGUYÊN 100% TỪNG CÂU CHỮ, SỐ LIỆU, ĐÁP ÁN VÀ CÁCH DIỄN ĐẠT CỦA TÀI LIỆU GỐC. Không tự ý thêm bớt hay tóm tắt nội dung.'
-      : 'Giữ nguyên 100% nội dung và số liệu gốc, chỉ chuẩn hóa nhẹ lỗi đánh máy rõ ràng (ví dụ 30^0 -> 30^\\circ, sửa dính chữ a)Tính -> a) Tính).';
-
-    let manualCropInstruction = '';
-    if (manualList.length > 0) {
-      const descList = manualList
-        .map(f => `- Mã "${f.id}": tọa độ [ymin=${f.box[0]}, xmin=${f.box[1]}, ymax=${f.box[2]}, xmax=${f.box[3]}]`)
-        .join('\n');
-      manualCropInstruction = `
-6. CÁC VÙNG HÌNH NGƯỜI DÙNG ĐÃ ĐÁNH DẤU CẮT SẴN TRÊN TRANG NÀY (BẮT BUỘC TUÂN THỦ):
-${descList}
-   - Đối với mỗi vùng đã đánh dấu trên:
-     * KHÔNG đọc lại các chữ, nhãn, kí hiệu nằm bên trong khung tọa độ đó thành văn bản.
-     * Nếu vùng hình này nằm song song bên phải một đoạn đề bài (như trong ảnh đề Vật lí/Toán): hãy dùng block type "side_by_side", đặt văn bản đề bài bên trái vào "left_text" và điền đúng mã vùng vào "right_figure_id" (ví dụ "${manualList[0].id}").
-     * Nếu vùng hình này đứng riêng một hàng giữa hai đoạn văn: hãy dùng block type "figure" với "existing_figure_id" là mã vùng đó (không cần tạo box_2d mới đè lên).
-   - ${cropMode === 'manual_only'
-        ? 'Người dùng đã chọn chế độ CHỈ DÙNG KHUNG CẮT TAY: tuyệt đối KHÔNG tự tạo thêm hình mới nào ngoài danh sách mã vùng trên.'
-        : 'Ngoài danh sách vùng đã đánh dấu trên, nếu còn đồ thị/hình vẽ nào khác chưa được khoanh thì mới tạo thêm block "figure" với "box_2d" mới.'}`;
-    } else if (cropMode === 'manual_only') {
-      manualCropInstruction = `
-6. Người dùng đã chọn chế độ CHỈ DÙNG KHUNG CẮT TAY và trang này không có khung cắt nào: không tạo block "figure" tự động.`;
-    }
-
-    const promptText = `Bạn là hệ thống số hóa đề thi và tài liệu Khoa học Tự nhiên / Toán / Vật lí Việt Nam sang cấu trúc chuẩn Word.
-Hãy phân tích toàn bộ trang tài liệu trong ảnh theo thứ tự đọc tự nhiên từ trên xuống dưới, từ trái sang phải (nếu chia cột báo chí, đọc hết cột trái rồi sang cột phải) và trả về JSON theo đúng schema.
-
-QUY TẮC BẮT BUỘC:
-1. ${fidelityInstruction}
-2. CÔNG THỨC TOÁN / VẬT LÍ:
-   - Toàn bộ biểu thức toán học, biến số, chỉ số trên/dưới, phân số (\\frac{a}{b}), căn thức (\\sqrt{x}), vectơ (\\vec{F}, \\overrightarrow{AB}), góc (30^\\circ, \\widehat{ABC}), chữ cái Hy Lạp (\\alpha, \\beta, \\mu, \\Delta, \\pi, \\omega, \\Omega) PHẢI được bọc trong cặp dấu $ ... $ (inline) hoặc $$ ... $$ (công thức đứng riêng một dòng).
-   - TUYỆT ĐỐI KHÔNG đặt chữ tiếng Việt thông thường và KHÔNG đặt đơn vị đo lường (như m/s, m/s^2, kg, N, cm, km/h, đ, điểm) bên trong cặp dấu $ ... $. Ví dụ đúng: $v_0 = 30$ m/s; $a = -1,25$ m/s$^2$.
-3. ĐỊNH DẠNG CHỮ & CĂN LỀ:
-   - Dùng **chữ đậm** cho tiêu đề câu (ví dụ: **Câu 21.** *(1,0 điểm)*), tiêu đề mục, hoặc đáp án đúng nếu đề có gạch chân/tô đậm.
-   - Dùng *chữ nghiêng* cho lời dẫn, ghi chú; dùng <u>gạch chân</u> nếu văn bản gốc có gạch chân.
-   - Xác định đúng "align" ("left", "center", "right", "justify") cho từng đoạn văn/tiêu đề (ví dụ tiêu đề phần giữa trang thì "center").
-4. BẢNG BIỂU & BỐ CỤC SONG SONG:
-   - Nếu là bảng dữ liệu có kẻ khung (kể cả bảng gộp ô hoặc có tô màu nền): dùng block type "table" với mảng 2 chiều "rows" (mỗi ô là object { "text": "...", "colspan": 1, "rowspan": 1, "align": "left|center|right", "bg": "#HEX hoặc rỗng" }).
-   - Nếu một câu hỏi có đoạn đề bài nằm bên trái và hình vẽ hoặc bảng nhỏ nằm song song ngay bên phải: dùng block type "side_by_side", điền nội dung bên trái vào "left_text" và mã hình bên phải vào "right_figure_id" (nếu dùng khung cắt sẵn) hoặc tọa độ vào "right_box_2d" (hoặc bảng bên phải vào "right_rows").
-5. HÌNH VẼ, SƠ ĐỒ MẠCH ĐIỆN, ĐỒ THỊ:
-   - Nếu hình vẽ/đồ thị đứng riêng giữa trang: dùng block type "figure" kèm "existing_figure_id" (nếu trùng vùng cắt sẵn) hoặc tọa độ khung bao chính xác "box_2d": [ymin, xmin, ymax, xmax] theo thang 0..1000 bao trọn toàn bộ hình và các nhãn chữ/trục tọa độ thuộc hình đó. Không lặp lại các nhãn chữ bên trong hình ra ngoài đoạn văn bản.${manualCropInstruction}`;
-
-    const cellSchema = {
-      type: 'OBJECT',
-      properties: {
-        text: { type: 'STRING' },
-        colspan: { type: 'INTEGER' },
-        rowspan: { type: 'INTEGER' },
-        align: { type: 'STRING', enum: ['left', 'center', 'right', 'justify'] },
-        bg: { type: 'STRING' }
-      },
-      required: ['text']
-    };
-
-    const requestBody = {
-      contents: [{
-        parts: [
-          { text: promptText },
-          { inline_data: { mime_type: 'image/jpeg', data: base64Image } }
-        ]
-      }],
-      safetySettings: [
-        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-        { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
-        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 65536,
-        thinkingConfig: { thinkingBudget: 0 },
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: 'OBJECT',
-          properties: {
-            blocks: {
-              type: 'ARRAY',
-              items: {
-                type: 'OBJECT',
-                properties: {
-                  type: { type: 'STRING', enum: ['heading', 'paragraph', 'table', 'figure', 'side_by_side'] },
-                  align: { type: 'STRING', enum: ['left', 'center', 'right', 'justify'] },
-                  text: { type: 'STRING' },
-                  rows: {
-                    type: 'ARRAY',
-                    items: {
-                      type: 'ARRAY',
-                      items: cellSchema
-                    }
-                  },
-                  caption: { type: 'STRING' },
-                  existing_figure_id: { type: 'STRING' },
-                  box_2d: {
-                    type: 'ARRAY',
-                    items: { type: 'INTEGER' }
-                  },
-                  left_text: { type: 'STRING' },
-                  right_figure_id: { type: 'STRING' },
-                  right_box_2d: {
-                    type: 'ARRAY',
-                    items: { type: 'INTEGER' }
-                  },
-                  right_rows: {
-                    type: 'ARRAY',
-                    items: {
-                      type: 'ARRAY',
-                      items: cellSchema
-                    }
-                  }
-                },
-                required: ['type']
-              }
+        @media (max-width: 640px) {
+            .a4-paper {
+                padding: 16px;
+                min-height: 400px;
+                font-size: 12pt;
             }
-          },
-          required: ['blocks']
         }
-      }
-    };
-
-    const result = await callGeminiEndpoint(model, apiKey, requestBody);
-    const rawJsonText = result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-    if (!rawJsonText) throw new Error('API không trả về dữ liệu.');
-
-    let parsed;
-    try {
-      parsed = JSON.parse(rawJsonText);
-    } catch (jsonErr) {
-      // Clean possible markdown code fences around JSON if returned
-      const cleanedJson = rawJsonText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-      parsed = JSON.parse(cleanedJson);
-    }
-    const mdLines = [];
-    const pageFigures = { ...preCroppedFigures };
-    const usedPreCroppedIds = new Set();
-
-    for (const block of (parsed.blocks || [])) {
-      const alignPrefix = (block.align && block.align !== 'left') ? `[[ALIGN:${block.align}]] ` : '';
-
-      if (block.type === 'heading' && block.text) {
-        mdLines.push(`## ${alignPrefix}${block.text.trim()}`);
-      } else if (block.type === 'paragraph' && block.text) {
-        const cleanPara = block.text.trim().replace(/\n+/g, '\n');
-        mdLines.push(`${alignPrefix}${cleanPara}`);
-      } else if (block.type === 'table' && Array.isArray(block.rows) && block.rows.length > 0) {
-        mdLines.push(serializeTableBlock(block.rows));
-      } else if (block.type === 'figure') {
-        if (block.existing_figure_id && pageFigures[block.existing_figure_id]) {
-          usedPreCroppedIds.add(block.existing_figure_id);
-          mdLines.push(`[[FIG:${block.existing_figure_id}]]`);
-        } else if (cropMode !== 'manual_only' && Array.isArray(block.box_2d) && block.box_2d.length === 4) {
-          const figId = `fig_p${pageNum}_${state.figCounter++}`;
-          const dataUrl = cropFromSourceCanvas(block.box_2d, 10);
-          pageFigures[figId] = {
-            id: figId,
-            box: block.box_2d,
-            caption: block.caption || '',
-            dataUrl,
-            page: pageNum,
-            isManual: false
-          };
-          mdLines.push(`[[FIG:${figId}]]`);
+        .a4-paper p {
+            margin-bottom: 6pt;
+            text-align: justify;
         }
-      } else if (block.type === 'side_by_side') {
-        const leftPart = (block.left_text || '').trim();
-        let rightPart = '';
-        if (block.right_figure_id && pageFigures[block.right_figure_id]) {
-          usedPreCroppedIds.add(block.right_figure_id);
-          rightPart = `[[FIG:${block.right_figure_id}]]`;
-        } else if (cropMode !== 'manual_only' && Array.isArray(block.right_box_2d) && block.right_box_2d.length === 4) {
-          const figId = `fig_p${pageNum}_${state.figCounter++}`;
-          const dataUrl = cropFromSourceCanvas(block.right_box_2d, 10);
-          pageFigures[figId] = {
-            id: figId,
-            box: block.right_box_2d,
-            caption: block.caption || '',
-            dataUrl,
-            page: pageNum,
-            isManual: false
-          };
-          rightPart = `[[FIG:${figId}]]`;
-        } else if (Array.isArray(block.right_rows) && block.right_rows.length > 0) {
-          rightPart = serializeTableBlock(block.right_rows);
+        .a4-paper table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10pt 0;
+            font-size: 12pt;
         }
-        mdLines.push(`[[SIDE_BY_SIDE]]\n${leftPart}\n[[RIGHT_COL]]\n${rightPart}\n[[/SIDE_BY_SIDE]]`);
-      }
-    }
-
-    // Ensure any pre-cropped figure that AI forgot to place still appears at the bottom of the page
-    for (const preFig of manualList) {
-      if (!usedPreCroppedIds.has(preFig.id)) {
-        mdLines.push(`[[FIG:${preFig.id}]]`);
-      }
-    }
-
-    state.pagesData[pageNum] = {
-      markup: mdLines.join('\n\n'),
-      figures: pageFigures
-    };
-
-    if (pageNum === state.currentPage) {
-      state.manualBoxes = Object.values(pageFigures);
-      redrawOverlay();
-    }
-    updateFiguresGallery();
-    renderAllPagesPreview();
-  }
-
-  convertCurrentBtn.addEventListener('click', async () => {
-    try {
-      convertCurrentBtn.disabled = true;
-      showStatus(`Đang dùng AI phân tích trang ${state.currentPage}, giữ bảng & cắt đồ thị...`, true, false);
-      await processCurrentPageWithGemini(state.currentPage);
-      exportDocxBtn.disabled = false;
-      showStatus(`Hoàn tất trang ${state.currentPage}! Xem trước bản Word bên phải hoặc bấm "Tải file Word (.docx)".`, false, false);
-    } catch (err) {
-      showStatus(`Lỗi: ${err.message}`, false, true);
-    } finally {
-      convertCurrentBtn.disabled = false;
-    }
-  });
-
-  convertBatchBtn.addEventListener('click', async () => {
-    if (!state.pdfDoc) return;
-    const targetPages = getTargetPagesList();
-    if (targetPages.length === 0) {
-      showStatus('Vui lòng chọn ít nhất 1 trang để chuyển đổi.', false, true);
-      return;
-    }
-
-    state.stopRequested = false;
-    convertBatchBtn.disabled = true;
-    convertCurrentBtn.disabled = true;
-    stopBatchBtn.classList.remove('hidden');
-
-    let completedCount = 0;
-    try {
-      for (let i = 0; i < targetPages.length; i++) {
-        if (state.stopRequested) {
-          showStatus(`Đã dừng chuyển đổi. Đã hoàn tất ${completedCount} / ${targetPages.length} trang.`, false, false);
-          break;
+        .a4-paper table td, .a4-paper table th {
+            border: 1px solid #000000;
+            padding: 4pt 6pt;
+            vertical-align: middle;
         }
-        const p = targetPages[i];
-        state.currentPage = p;
-        await renderPdfPage(p);
-        showStatus(`Đang xử lí trang ${p} (${i + 1}/${targetPages.length})...`, true, false);
-        await processCurrentPageWithGemini(p);
-        completedCount++;
-        exportDocxBtn.disabled = false;
-
-        if (i < targetPages.length - 1 && !state.stopRequested) {
-          await sleep(1800);
+        .a4-paper img.fig-preview {
+            display: block;
+            margin: 8pt auto;
+            max-width: 85%;
+            height: auto;
         }
-      }
-      if (!state.stopRequested) {
-        showStatus(`Hoàn tất ${completedCount} trang đã chọn! Bấm "Tải file Word (.docx)" để xuất file.`, false, false);
-      }
-    } catch (err) {
-      showStatus(`Lỗi ở trang ${state.currentPage}: ${err.message}`, false, true);
-    } finally {
-      convertBatchBtn.disabled = false;
-      convertCurrentBtn.disabled = false;
-      stopBatchBtn.classList.add('hidden');
-    }
-  });
+        .ans-red {
+            color: #dc2626;
+            font-weight: bold;
+        }
+        .crop-canvas-wrapper {
+            position: relative;
+            display: inline-block;
+            user-select: none;
+            touch-action: none;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
-  stopBatchBtn.addEventListener('click', () => {
-    state.stopRequested = true;
-    showStatus('Đang dừng sau khi hoàn tất trang hiện tại...', true, false);
-  });
+    <!-- ===================================================================== -->
+    <!-- HEADER & THANH CẤU HÌNH API KEY + TÙY CHỌN CHUYỂN ĐỔI                 -->
+    <!-- ===================================================================== -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 space-y-2.5">
+            <!-- Hàng 1: Logo + API Key + Kiểm tra + Hướng dẫn -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-1 rounded-md bg-blue-600 text-white text-xs font-extrabold tracking-wider">DOCX</span>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">PDF &amp; Ảnh → Word Pro</h1>
+                        <p class="text-[11px] text-slate-300 mt-0.5">Giữ nguyên 100% Nội dung • Bảng gộp ô • Đồ thị/Hình vẽ • Equation &amp; MathType</p>
+                    </div>
+                </div>
 
-  // --- PREVIEW, EDITOR & FIGURES GALLERY ---
-  function getCombinedMarkup() {
-    const pageNums = Object.keys(state.pagesData).map(Number).sort((a, b) => a - b);
-    return pageNums.map(p => state.pagesData[p].markup).filter(Boolean).join('\n\n---PAGE_BREAK---\n\n');
-  }
+                <!-- Khu vực API Key -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1">
+                        <span class="text-xs font-semibold text-slate-400 mr-2">API Key:</span>
+                        <input type="password" id="geminiApiKeyInput" placeholder="Dán mã AIzaSy..." class="bg-transparent text-xs text-white focus:outline-none w-36 sm:w-48">
+                        <button type="button" id="toggleApiKeyVisBtn" title="Hiện/Ẩn API Key" class="text-slate-400 hover:text-white ml-1.5 text-xs">👁</button>
+                    </div>
+                    <button type="button" id="verifyApiKeyBtn" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition">
+                        Kiểm tra
+                    </button>
+                    <button type="button" id="openGuideModalBtn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold rounded-lg transition">
+                        Hướng dẫn
+                    </button>
+                    <button type="button" id="loadDemoSampleBtn" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 text-xs font-semibold rounded-lg transition">
+                        Nạp Đề Mẫu
+                    </button>
+                </div>
+            </div>
 
-  function getAllFiguresMap() {
-    const map = {};
-    for (const p of Object.keys(state.pagesData)) {
-      Object.assign(map, state.pagesData[p].figures);
-    }
-    return map;
-  }
+            <!-- Hàng 2: 5 Bộ chọn tham số xử lý -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-1 border-t border-slate-800 text-xs">
+                <select id="optModel" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-2.5 py-1.5 focus:ring-1 focus:ring-blue-500">
+                    <option value="gemini-2.5-flash">Gemini 3.8 Flash (Mới nhất, Chuẩn &amp; Nhanh)</option>
+                    <option value="gemini-2.5-pro">Gemini 3.8 Pro (Đề khó, bảng dày)</option>
+                    <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash (Tiết kiệm &amp; Tốc độ)</option>
+                </select>
 
-  function updateFiguresGallery() {
-    const figs = Object.values(getAllFiguresMap());
-    figCountBadge.textContent = figs.length;
-    figuresGrid.innerHTML = '';
+                <select id="optFigureMode" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-2.5 py-1.5 focus:ring-1 focus:ring-blue-500">
+                    <option value="hybrid">Hình vẽ: Ưu tiên khung cắt tay + AI</option>
+                    <option value="manual_only">Hình vẽ: Chỉ dùng khung tôi cắt tay</option>
+                </select>
 
-    if (figs.length === 0) {
-      figuresGrid.innerHTML = '<p class="text-xs text-slate-400 italic col-span-2">Chưa có hình vẽ/đồ thị nào được cắt.</p>';
-      return;
-    }
+                <select id="optTemplateStyle" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-2.5 py-1.5 focus:ring-1 focus:ring-blue-500">
+                    <option value="exam_red">Mẫu: Đề thi chuẩn (Đỏ A. B. C. D.)</option>
+                    <option value="plain_black">Mẫu: Văn bản thường (Đen 100%)</option>
+                </select>
 
-    figs.forEach(fig => {
-      const card = document.createElement('div');
-      card.className = 'bg-white border border-slate-200 rounded-lg p-3 shadow-sm flex flex-col justify-between';
-      card.innerHTML = `
-        <div class="flex items-center justify-between text-xs mb-2">
-          <span class="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">[[FIG:${fig.id}]]</span>
-          <span class="text-slate-400">Trang ${fig.page}</span>
+                <select id="optFormulaFormat" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-2.5 py-1.5 focus:ring-1 focus:ring-blue-500">
+                    <option value="omml">Công thức: Word Equation (OMML)</option>
+                    <option value="latex">Công thức: LaTeX ($...$) cho MathType</option>
+                </select>
+
+                <select id="optContentMode" class="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-2.5 py-1.5 focus:ring-1 focus:ring-blue-500 col-span-2 sm:col-span-1">
+                    <option value="strict">Nội dung: Giữ nguyên gốc 100%</option>
+                    <option value="normalize">Nội dung: Chuẩn hóa nhẹ lỗi đánh máy</option>
+                </select>
+            </div>
         </div>
-        <div class="flex-1 flex items-center justify-center bg-slate-50 border rounded p-2 mb-2">
-          <img src="${fig.dataUrl}" class="max-h-40 object-contain" />
-        </div>
-        <div class="flex justify-between items-center text-xs">
-          <a href="${fig.dataUrl}" download="${fig.id}.png" class="text-blue-600 hover:underline">⬇️ Tải ảnh PNG</a>
-          <button type="button" data-del-id="${fig.id}" data-page="${fig.page}" class="text-red-600 hover:underline">Xóa hình</button>
-        </div>
-      `;
-      figuresGrid.appendChild(card);
-    });
+    </header>
 
-    figuresGrid.querySelectorAll('[data-del-id]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-del-id');
-        const pg = Number(btn.getAttribute('data-page'));
-        if (state.pagesData[pg]) {
-          delete state.pagesData[pg].figures[id];
-          state.pagesData[pg].markup = state.pagesData[pg].markup.replace(`[[FIG:${id}]]`, '');
+    <!-- ===================================================================== -->
+    <!-- THANH ĐIỀU KHIỂN FILE, PHẠM VI TRANG & NÚT CHẠY CHUYỂN ĐỔI            -->
+    <!-- ===================================================================== -->
+    <div class="bg-white border-b border-slate-200 shadow-xs">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            
+            <!-- Chọn file & Điều hướng trang -->
+            <div class="flex flex-wrap items-center gap-2">
+                <label class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer shadow-xs transition flex items-center gap-1.5">
+                    <span>📂 Chọn PDF / Ảnh</span>
+                    <input type="file" id="fileUploadInput" accept=".pdf,image/*" class="hidden">
+                </label>
+
+                <div class="flex items-center bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-1 text-xs">
+                    <button type="button" id="prevPageBtn" class="px-2 py-0.5 hover:bg-white rounded font-bold disabled:opacity-40" disabled>◀</button>
+                    <span id="pageIndicatorText" class="px-2.5 font-semibold text-slate-700">Trang 1 / 1</span>
+                    <button type="button" id="nextPageBtn" class="px-2 py-0.5 hover:bg-white rounded font-bold disabled:opacity-40" disabled>▶</button>
+                </div>
+
+                <span id="cropCounterBadge" class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                    ✂ 0 hình
+                </span>
+
+                <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer ml-1">
+                    <input type="checkbox" id="checkCurrentPageBox" checked class="rounded text-blue-600">
+                    <span>Chọn trang này</span>
+                </label>
+            </div>
+
+            <!-- Chọn phạm vi trang -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-semibold text-slate-500">Phạm vi:</span>
+                <select id="pageRangeMode" class="border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700">
+                    <option value="range">Từ trang → đến trang</option>
+                    <option value="custom">Chọn trang cụ thể</option>
+                    <option value="all">Toàn bộ file PDF</option>
+                </select>
+
+                <div id="rangeInputsBox" class="flex items-center gap-1.5">
+                    <span>Từ</span>
+                    <input type="number" id="rangeStartInput" value="1" min="1" class="w-14 border border-slate-300 rounded-lg px-2 py-1 text-center font-semibold">
+                    <span>đến</span>
+                    <input type="number" id="rangeEndInput" value="1" min="1" class="w-14 border border-slate-300 rounded-lg px-2 py-1 text-center font-semibold">
+                </div>
+
+                <div id="customPagesBox" class="hidden">
+                    <input type="text" id="customPagesInput" placeholder="VD: 1, 3, 5-7" class="w-32 border border-slate-300 rounded-lg px-2 py-1">
+                </div>
+            </div>
+
+            <!-- Các nút hành động chính -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="convertCurrentPageBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                    ⚡ Chuyển trang hiện tại
+                </button>
+                <button type="button" id="convertBatchPagesBtn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                    📚 Chuyển các trang đã chọn
+                </button>
+                <button type="button" id="stopProcessingBtn" class="hidden px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                    ⏹ Dừng
+                </button>
+                <button type="button" id="downloadDocxBtn" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                    💾 Tải file Word (.docx)
+                </button>
+            </div>
+        </div>
+
+        <!-- Thanh trạng thái tiến trình -->
+        <div id="processingStatusBar" class="hidden bg-indigo-50 border-t border-indigo-100 px-5 py-2 flex items-center justify-between text-xs text-indigo-800">
+            <div class="flex items-center gap-2 font-medium">
+                <span class="animate-spin inline-block">⏳</span>
+                <span id="processingStatusText">Đang xử lí...</span>
+            </div>
+            <button type="button" id="dismissStatusBtn" class="text-indigo-500 hover:text-indigo-800 font-bold">✕</button>
+        </div>
+    </div>
+
+    <!-- Thông báo Toast -->
+    <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium border"></div>
+
+    <!-- ===================================================================== -->
+    <!-- KHÔNG GIAN LÀM VIỆC 2 CỘT: TÀI LIỆU GỐC & XEM TRƯỚC WORD              -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        
+        <!-- CỘT TRÁI (5/12): 1. TÀI LIỆU GỐC & KHUNG CẮT -->
+        <section class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">1. TÀI LIỆU GỐC &amp; KHUNG CẮT</h2>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="toggleCropToolBtn" class="px-2.5 py-1 bg-amber-500 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                        ✂ Cắt hình
+                    </button>
+                    <button type="button" id="ocrSelectedCropBtn" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                        🔍 OCR vùng chọn
+                    </button>
+                    <button type="button" id="trimWhiteCropBtn" class="px-2.5 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-lg transition">
+                        Gọt viền trắng
+                    </button>
+                    <button type="button" id="deleteActiveCropBtn" class="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold rounded-lg transition">
+                        Xóa khung
+                    </button>
+                </div>
+            </div>
+
+            <!-- Khu vực hiển thị Canvas PDF/Ảnh hoặc màn hình chào -->
+            <div id="sourceViewerContainer" class="p-4 bg-slate-100/80 min-h-[540px] max-h-[78vh] overflow-auto flex flex-col items-center justify-center relative">
+                
+                <!-- Màn hình hướng dẫn tải lên ban đầu -->
+                <div id="emptyUploadPlaceholder" class="text-center max-w-sm py-12 px-4">
+                    <div class="text-4xl mb-3">📄🖼</div>
+                    <h3 class="text-base font-bold text-slate-800">Tải lên file PDF hoặc Ảnh đề thi / tài liệu</h3>
+                    <p class="text-xs text-slate-500 mt-2 leading-relaxed">
+                        Hỗ trợ PDF nhiều trang, chọn phạm vi trang cần chuyển, dán ảnh chụp màn hình (<strong>Ctrl+V</strong>).<br>
+                        Giữ nguyên <strong>100% nội dung</strong>, <strong>bảng gộp ô</strong>, cắt sắc nét <strong>đồ thị/hình vẽ</strong> và xuất công thức <strong>Equation / MathType</strong>.
+                    </p>
+                    <label class="inline-block mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-sm transition">
+                        Chọn file từ máy tính
+                        <input type="file" id="secondaryFileInput" accept=".pdf,image/*" class="hidden">
+                    </label>
+                </div>
+
+                <!-- Khung vẽ Canvas tương tác cắt hình -->
+                <div id="canvasInteractiveBox" class="hidden crop-canvas-wrapper shadow-md border border-slate-300 bg-white">
+                    <canvas id="pdfRenderCanvas" class="block max-w-full h-auto"></canvas>
+                    <canvas id="cropOverlayCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- CỘT PHẢI (7/12): 2. XEM TRƯỚC WORD / SỬA NỘI DUNG & LATEX / HÌNH ĐỒ THỊ -->
+        <section class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <!-- 3 Tab chính -->
+                <div class="flex items-center gap-1.5">
+                    <button type="button" data-rtab="rtab-preview" class="right-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-xs transition">
+                        2. Xem trước bản Word
+                    </button>
+                    <button type="button" data-rtab="rtab-editor" class="right-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 transition">
+                        ✏ Sửa nội dung &amp; LaTeX
+                    </button>
+                    <button type="button" data-rtab="rtab-figures" class="right-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 transition">
+                        🖼 Hình / Đồ thị (<span id="figuresTabCount">0</span>)
+                    </button>
+                </div>
+
+                <button type="button" id="copyMarkdownContentBtn" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg transition">
+                    📋 Copy nội dung
+                </button>
+            </div>
+
+            <!-- TAB 1: XEM TRƯỚC BẢN WORD A4 -->
+            <div id="rtab-preview" class="right-tab-pane p-4 sm:p-6 bg-slate-200/70 min-h-[540px] max-h-[78vh] overflow-y-auto">
+                <div id="wordA4PreviewSheet" class="a4-paper">
+                    <p class="text-slate-400 italic text-center py-20" style="font-family: Inter, sans-serif; font-size: 10pt;">
+                        Bản xem trước chuẩn khổ A4 (Times New Roman 13pt) sẽ hiển thị tại đây...
+                    </p>
+                </div>
+            </div>
+
+            <!-- TAB 2: SỬA NỘI DUNG & LATEX -->
+            <div id="rtab-editor" class="right-tab-pane hidden p-4 space-y-3 min-h-[540px] max-h-[78vh] overflow-y-auto">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs text-slate-600">
+                        Chỉnh sửa trực tiếp văn bản, bảng, vị trí ảnh (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-blue-700 font-bold">[[FIG:mã_hình]]</code>) hoặc công thức <code class="bg-slate-100 px-1.5 py-0.5 rounded text-indigo-700 font-bold">$...$</code>:
+                    </span>
+                    <button type="button" id="syncEditorToPreviewBtn" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition">
+                        Cập nhật Xem trước
+                    </button>
+                </div>
+                <textarea id="rawContentEditor" rows="22" placeholder="Nội dung sau khi OCR sẽ hiển thị tại đây. Bạn có thể chèn mã [[FIG:fig_1]] vào bất kỳ dòng nào để nhúng hình cắt tương ứng..." class="w-full p-3.5 text-sm font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 bg-slate-50/50 leading-relaxed"></textarea>
+            </div>
+
+            <!-- TAB 3: THƯ VIỆN HÌNH / ĐỒ THỊ ĐÃ CẮT -->
+            <div id="rtab-figures" class="right-tab-pane hidden p-4 space-y-4 min-h-[540px] max-h-[78vh] overflow-y-auto">
+                <p class="text-xs text-slate-600 bg-blue-50 border border-blue-100 p-3 rounded-xl leading-relaxed">
+                    Các hình vẽ, mạch điện, đồ thị được cắt trực tiếp từ tài liệu gốc với độ phân giải cao. Bạn có thể kéo chuột trên ảnh bên trái để cắt thêm hình mới, sau đó chèn mã <code class="font-bold text-blue-800">[[FIG:mã_hình]]</code> vào bài.
+                </p>
+                <div id="figuresGalleryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="col-span-full text-center text-xs text-slate-400 py-12 italic">
+                        Chưa có hình vẽ nào được cắt. Kéo chuột trên tài liệu bên trái để tạo khung cắt!
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL HƯỚNG DẪN LẤY & KIỂM TRA GEMINI API KEY                         -->
+    <!-- ===================================================================== -->
+    <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900">Hướng dẫn lấy &amp; kiểm tra Gemini API Key</h3>
+                <button type="button" id="closeGuideModalBtn" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+            </div>
+            <ol class="list-decimal list-inside text-xs sm:text-sm text-slate-700 space-y-2.5 leading-relaxed">
+                <li>Tru cập Google AI Studio (<span class="font-semibold text-blue-600">aistudio.google.com/apikey</span>) và đăng nhập Gmail.</li>
+                <li>Bấm <strong>Create API key</strong> → chọn một project → sao chép chuỗi mã <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">AIzaSy...</code>.</li>
+                <li>Dán vào ô <strong>API Key</strong> trên thanh công cụ và bấm <strong>Kiểm tra</strong> để xác nhận kết nối thành công (mã được lưu cục bộ trong trình duyệt của bạn).</li>
+            </ol>
+            <div class="pt-2 text-right">
+                <button type="button" id="ackGuideModalBtn" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition">
+                    Đã hiểu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. KHỞI TẠO PDF.JS WORKER & TRẠNG THÁI ỨNG DỤNG
+        // =====================================================================
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         }
-        state.manualBoxes = state.manualBoxes.filter(b => b.id !== id);
-        redrawOverlay();
-        updateFiguresGallery();
-        renderAllPagesPreview();
-      });
-    });
-  }
 
-  function renderAllPagesPreview() {
-    const combined = getCombinedMarkup();
-    rawEditor.value = combined;
-    renderMarkupToHtml(combined);
-  }
+        const appState = {
+            pdfDoc: null,
+            imageSource: null,
+            totalPages: 1,
+            currentPage: 1,
+            selectedPagesSet: new Set([1]),
+            cropsByPage: {}, // { pageNum: [ { id, x, y, w, h, dataUrl } ] }
+            activeCropId: null,
+            cropModeEnabled: true,
+            pageOutputs: {}, // { pageNum: "nội dung văn bản/bảng/[[FIG:...]]" }
+            abortController: null,
+            figureCounter: 0
+        };
 
-  applyEditBtn.addEventListener('click', () => {
-    const edited = rawEditor.value;
-    const pageNums = Object.keys(state.pagesData).map(Number).sort((a, b) => a - b);
-    if (pageNums.length <= 1) {
-      const p = pageNums[0] || state.currentPage;
-      if (!state.pagesData[p]) state.pagesData[p] = { markup: '', figures: {} };
-      state.pagesData[p].markup = edited;
-    } else {
-      const parts = edited.split(/\n+---PAGE_BREAK---\n+/);
-      pageNums.forEach((p, idx) => {
-        if (parts[idx] !== undefined) state.pagesData[p].markup = parts[idx];
-      });
-    }
-    renderMarkupToHtml(edited);
-    switchTab('preview');
-  });
+        // Nạp API Key đã lưu trong localStorage
+        const apiKeyInput = document.getElementById('geminiApiKeyInput');
+        const savedKey = localStorage.getItem('pdf_word_pro_gemini_key');
+        if (savedKey) apiKeyInput.value = savedKey;
 
-  // Safe iframe-compatible copy using temporary textarea + execCommand('copy')
-  copyAllTextBtn.addEventListener('click', () => {
-    const textToCopy = rawEditor.value || getCombinedMarkup();
-    if (!textToCopy.trim()) {
-      showStatus('Chưa có nội dung để sao chép!', false, true);
-      return;
-    }
-    const tempArea = document.createElement('textarea');
-    tempArea.value = textToCopy;
-    tempArea.style.position = 'fixed';
-    tempArea.style.left = '-9999px';
-    document.body.appendChild(tempArea);
-    tempArea.select();
-    try {
-      document.execCommand('copy');
-      showStatus('Đã sao chép toàn bộ nội dung vào bộ nhớ tạm!', false, false);
-    } catch (e) {
-      showStatus('Không thể tự động sao chép, hãy chọn nội dung trong tab Sửa nội dung để copy.', false, true);
-    } finally {
-      document.body.removeChild(tempArea);
-    }
-  });
-
-  function extractAlignDirective(text) {
-    const match = text.match(/^\[\[ALIGN:(left|center|right|justify)\]\]\s*/i);
-    if (match) {
-      return {
-        align: match[1].toLowerCase(),
-        cleanText: text.slice(match[0].length)
-      };
-    }
-    return { align: '', cleanText: text };
-  }
-
-  // Safely parse HTML table without letting DOMParser mangle '<' or '>' inside $...$ math
-  function parseHtmlTableSafely(htmlTableStr) {
-    const mathTokens = [];
-    const safeHtml = htmlTableStr.replace(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g, match => {
-      const idx = mathTokens.length;
-      mathTokens.push(match);
-      return `@@TBL_MATH_${idx}@@`;
-    });
-
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(safeHtml, 'text/html');
-    const tbl = doc.querySelector('table');
-    if (!tbl) return null;
-
-    const restoreMath = str => str.replace(/@@TBL_MATH_(\d+)@@/g, (_, idx) => mathTokens[Number(idx)]);
-    const rows = [];
-
-    tbl.querySelectorAll('tr').forEach(tr => {
-      const rowArr = [];
-      tr.querySelectorAll('th, td').forEach(cell => {
-        const isHeader = cell.tagName.toLowerCase() === 'th';
-        const restoredInner = restoreMath(cell.innerHTML);
-        rowArr.push({
-          isHeader,
-          rawHtml: restoredInner,
-          text: restoredInner.replace(/<br\s*\/?>/gi, '\n'),
-          colspan: parseInt(cell.getAttribute('colspan') || '1', 10),
-          rowspan: parseInt(cell.getAttribute('rowspan') || '1', 10),
-          align: cell.style?.textAlign || '',
-          bgHex: cssColorToHex(cell.style?.backgroundColor || ''),
-          bgCss: cell.style?.backgroundColor || ''
+        apiKeyInput.addEventListener('input', () => {
+            localStorage.setItem('pdf_word_pro_gemini_key', apiKeyInput.value.trim());
         });
-      });
-      rows.push(rowArr);
-    });
-    return rows;
-  }
 
-  function formatInlineHtml(text, figsMap = null) {
-    const mathTokens = [];
-    let protectedText = text.replace(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g, match => {
-      const idx = mathTokens.length;
-      mathTokens.push(match);
-      return `@@MATH_${idx}@@`;
-    });
+        document.getElementById('toggleApiKeyVisBtn').addEventListener('click', () => {
+            apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+        });
 
-    const figTokens = [];
-    protectedText = protectedText.replace(/\[\[FIG:([^\]]+)\]\]/g, (match, id) => {
-      const idx = figTokens.length;
-      figTokens.push(id);
-      return `@@FIG_${idx}@@`;
-    });
-
-    protectedText = protectedText
-      .replace(/<br\s*\/?>/gi, '@@BR@@')
-      .replace(/<u>([\s\S]*?)<\/u>/gi, '@@U_OPEN@@$1@@U_CLOSE@@')
-      .replace(/<b>([\s\S]*?)<\/b>/gi, '**$1**')
-      .replace(/<strong>([\s\S]*?)<\/strong>/gi, '**$1**')
-      .replace(/<i>([\s\S]*?)<\/i>/gi, '*$1*')
-      .replace(/<em>([\s\S]*?)<\/em>/gi, '*$1*')
-      .replace(/<sub>([\s\S]*?)<\/sub>/gi, '@@SUB_OPEN@@$1@@SUB_CLOSE@@')
-      .replace(/<sup>([\s\S]*?)<\/sup>/gi, '@@SUP_OPEN@@$1@@SUP_CLOSE@@');
-
-    protectedText = protectedText
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/@@BR@@/g, '<br/>')
-      .replace(/@@U_OPEN@@/g, '<u>')
-      .replace(/@@U_CLOSE@@/g, '</u>')
-      .replace(/@@SUB_OPEN@@/g, '<sub>')
-      .replace(/@@SUB_CLOSE@@/g, '</sub>')
-      .replace(/@@SUP_OPEN@@/g, '<sup>')
-      .replace(/@@SUP_CLOSE@@/g, '</sup>')
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em>$1</em>');
-
-    // Vietnamese exam standard preset: highlight A., B., C., D. labels in red bold
-    if (examPresetSelect && examPresetSelect.value === 'standard') {
-      protectedText = protectedText.replace(/(^|\s|>)(<strong>)?([A-D]\.)(<\/strong>)?(?=\s)/g, '$1<strong style="color:#c00000">$3</strong>');
-    }
-
-    protectedText = protectedText.replace(/@@FIG_(\d+)@@/g, (_, idx) => {
-      const id = figTokens[Number(idx)];
-      const fig = figsMap ? figsMap[id] : null;
-      if (fig && fig.dataUrl) {
-        return `<img src="${fig.dataUrl}" class="inline-block max-h-48 max-w-full align-middle my-1 border border-slate-200 rounded p-0.5" />`;
-      }
-      return '';
-    });
-
-    return protectedText.replace(/@@MATH_(\d+)@@/g, (_, idx) => mathTokens[Number(idx)]);
-  }
-
-  function splitTopLevelBlocks(markup) {
-    const blocks = [];
-    const lines = markup.split('\n');
-    let current = [];
-    let inSideBySide = false;
-    let inHtmlTable = false;
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-
-      if (trimmed === '[[SIDE_BY_SIDE]]') {
-        if (current.length > 0) {
-          blocks.push(current.join('\n').trim());
-          current = [];
-        }
-        inSideBySide = true;
-        current.push(line);
-        continue;
-      }
-
-      if (inSideBySide) {
-        current.push(line);
-        if (trimmed === '[[/SIDE_BY_SIDE]]') {
-          blocks.push(current.join('\n').trim());
-          current = [];
-          inSideBySide = false;
-        }
-        continue;
-      }
-
-      if (/^<table\b/i.test(trimmed)) {
-        if (current.length > 0) {
-          blocks.push(current.join('\n').trim());
-          current = [];
-        }
-        inHtmlTable = true;
-        current.push(line);
-        if (/<\/table>$/i.test(trimmed)) {
-          blocks.push(current.join('\n').trim());
-          current = [];
-          inHtmlTable = false;
-        }
-        continue;
-      }
-
-      if (inHtmlTable) {
-        current.push(line);
-        if (/<\/table>$/i.test(trimmed)) {
-          blocks.push(current.join('\n').trim());
-          current = [];
-          inHtmlTable = false;
-        }
-        continue;
-      }
-
-      if (trimmed === '') {
-        if (current.length > 0) {
-          blocks.push(current.join('\n').trim());
-          current = [];
-        }
-      } else {
-        current.push(line);
-      }
-    }
-
-    if (current.length > 0) {
-      blocks.push(current.join('\n').trim());
-    }
-    return blocks.filter(Boolean);
-  }
-
-  function renderMarkupToHtml(markup) {
-    if (!markup || !markup.trim()) {
-      paperSheet.innerHTML = '<p class="text-slate-400 italic text-center mt-20">Bản xem trước chuẩn khổ A4 (Times New Roman 13pt) sẽ hiển thị tại đây...</p>';
-      return;
-    }
-
-    const figsMap = getAllFiguresMap();
-
-    function renderBlocksList(blocksList) {
-      let out = '';
-      for (const block of blocksList) {
-        const trimmed = block.trim();
-        if (!trimmed) continue;
-
-        if (trimmed === '---PAGE_BREAK---') {
-          out += '<hr class="my-6 border-dashed border-slate-300" />';
-          continue;
+        // Toast thông báo
+        function showToast(msg, type = 'info') {
+            const banner = document.getElementById('toastBanner');
+            const styles = {
+                info: 'bg-slate-900 text-white border-slate-700',
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                warning: 'bg-amber-500 text-slate-950 border-amber-400'
+            };
+            banner.textContent = msg;
+            banner.className = `fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium border ${styles[type] || styles.info}`;
+            banner.classList.remove('hidden');
+            clearTimeout(banner._timer);
+            banner._timer = setTimeout(() => banner.classList.add('hidden'), 4500);
         }
 
-        if (trimmed.startsWith('[[SIDE_BY_SIDE]]') && trimmed.endsWith('[[/SIDE_BY_SIDE]]')) {
-          const inner = trimmed.slice('[[SIDE_BY_SIDE]]'.length, -'[[/SIDE_BY_SIDE]]'.length).trim();
-          const parts = inner.split('[[RIGHT_COL]]');
-          const leftHtml = renderBlocksList(splitTopLevelBlocks((parts[0] || '').trim()));
-          const rightHtml = renderBlocksList(splitTopLevelBlocks((parts[1] || '').trim()));
-          out += `<table class="layout-table"><tr><td style="width:62%">${leftHtml}</td><td style="width:38%; text-align:center; vertical-align:middle">${rightHtml}</td></tr></table>`;
-          continue;
+        function setProcessingStatus(isVisible, text = 'Đang xử lí...') {
+            const bar = document.getElementById('processingStatusBar');
+            const stopBtn = document.getElementById('stopProcessingBtn');
+            document.getElementById('processingStatusText').textContent = text;
+            bar.classList.toggle('hidden', !isVisible);
+            stopBtn.classList.toggle('hidden', !isVisible);
         }
 
-        const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
-        if (figMatch) {
-          const fig = figsMap[figMatch[1]];
-          if (fig) {
-            out += `<div class="my-3 text-center"><img src="${fig.dataUrl}" class="max-w-full max-h-72 mx-auto border border-slate-200 rounded p-1" /></div>`;
-          }
-          continue;
+        document.getElementById('dismissStatusBtn').addEventListener('click', () => setProcessingStatus(false));
+
+        // Modal hướng dẫn
+        const guideModal = document.getElementById('guideModal');
+        document.getElementById('openGuideModalBtn').addEventListener('click', () => guideModal.classList.remove('hidden'));
+        document.getElementById('closeGuideModalBtn').addEventListener('click', () => guideModal.classList.add('hidden'));
+        document.getElementById('ackGuideModalBtn').addEventListener('click', () => guideModal.classList.add('hidden'));
+
+        // =====================================================================
+        // 2. KIỂM TRA KẾT NỐI GEMINI API KEY
+        // =====================================================================
+        document.getElementById('verifyApiKeyBtn').addEventListener('click', async () => {
+            const key = apiKeyInput.value.trim();
+            if (!key) {
+                showToast('Vui lòng nhập chuỗi Gemini API Key (AIzaSy...) trước khi kiểm tra!', 'warning');
+                return;
+            }
+            setProcessingStatus(true, 'Đang kiểm tra kết nối Gemini API...');
+            try {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+                const data = await res.json();
+                setProcessingStatus(false);
+                if (res.ok && data.models) {
+                    localStorage.setItem('pdf_word_pro_gemini_key', key);
+                    showToast('Kết nối Gemini API thành công! Sẵn sàng chuyển đổi tài liệu.', 'success');
+                } else {
+                    const errMsg = (data.error && data.error.message) || 'API Key không hợp lệ hoặc bị hạn chế.';
+                    showToast(`Lỗi API Key: ${errMsg}`, 'error');
+                }
+            } catch (err) {
+                setProcessingStatus(false);
+                showToast('Không thể kết nối tới máy chủ Google AI. Vui lòng kiểm tra mạng.', 'error');
+            }
+        });
+
+        // =====================================================================
+        // 3. TẢI FILE PDF / ẢNH & DÁN CLIPBOARD (CTRL+V)
+        // =====================================================================
+        async function handleUploadedFile(file) {
+            if (!file) return;
+            appState.cropsByPage = {};
+            appState.pageOutputs = {};
+            appState.activeCropId = null;
+            appState.figureCounter = 0;
+
+            if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+                setProcessingStatus(true, `Đang nạp tệp PDF "${file.name}"...`);
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+                    appState.pdfDoc = await loadingTask.promise;
+                    appState.imageSource = null;
+                    appState.totalPages = appState.pdfDoc.numPages;
+                    appState.currentPage = 1;
+                    appState.selectedPagesSet = new Set([1]);
+
+                    document.getElementById('rangeStartInput').value = 1;
+                    document.getElementById('rangeStartInput').max = appState.totalPages;
+                    document.getElementById('rangeEndInput').value = appState.totalPages;
+                    document.getElementById('rangeEndInput').max = appState.totalPages;
+
+                    await renderCurrentSourcePage();
+                    setProcessingStatus(false);
+                    showToast(`Đã tải PDF gồm ${appState.totalPages} trang. Kéo chuột trên trang để cắt hình vẽ!`, 'success');
+                } catch (err) {
+                    setProcessingStatus(false);
+                    showToast('Không thể đọc tệp PDF này. Vui lòng kiểm tra lại tệp.', 'error');
+                }
+            } else if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const img = new Image();
+                    img.onload = async () => {
+                        appState.pdfDoc = null;
+                        appState.imageSource = img;
+                        appState.totalPages = 1;
+                        appState.currentPage = 1;
+                        appState.selectedPagesSet = new Set([1]);
+                        document.getElementById('rangeStartInput').value = 1;
+                        document.getElementById('rangeEndInput').value = 1;
+                        await renderCurrentSourcePage();
+                        showToast('Đã nạp ảnh thành công! Kéo chuột trên ảnh để cắt đồ thị/hình vẽ.', 'success');
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
         }
 
-        if (/^<table\b/i.test(trimmed)) {
-          const parsedRows = parseHtmlTableSafely(trimmed);
-          if (parsedRows) {
-            out += '<table class="data-table">';
-            parsedRows.forEach(row => {
-              out += '<tr>';
-              row.forEach(cell => {
-                const tag = cell.isHeader ? 'th' : 'td';
-                const cs = cell.colspan > 1 ? ` colspan="${cell.colspan}"` : '';
-                const rs = cell.rowspan > 1 ? ` rowspan="${cell.rowspan}"` : '';
-                const styles = [];
-                if (cell.bgCss) styles.push(`background-color:${cell.bgCss}`);
-                if (cell.align) styles.push(`text-align:${cell.align}`);
-                const stAttr = styles.length ? ` style="${styles.join(';')}"` : '';
-                out += `<${tag}${cs}${rs}${stAttr}>${formatInlineHtml(cell.rawHtml, figsMap)}</${tag}>`;
-              });
-              out += '</tr>';
+        document.getElementById('fileUploadInput').addEventListener('change', (e) => handleUploadedFile(e.target.files[0]));
+        document.getElementById('secondaryFileInput').addEventListener('change', (e) => handleUploadedFile(e.target.files[0]));
+
+        // Hỗ trợ dán ảnh trực tiếp từ Clipboard (Ctrl+V)
+        window.addEventListener('paste', (e) => {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (let item of items) {
+                if (item.type.indexOf('image') === 0) {
+                    const blob = item.getAsFile();
+                    handleUploadedFile(blob);
+                    break;
+                }
+            }
+        });
+
+        // Điều hướng lật trang PDF
+        const renderCanvas = document.getElementById('pdfRenderCanvas');
+        const overlayCanvas = document.getElementById('cropOverlayCanvas');
+
+        async function renderCurrentSourcePage() {
+            document.getElementById('emptyUploadPlaceholder').classList.add('hidden');
+            document.getElementById('canvasInteractiveBox').classList.remove('hidden');
+
+            const ctx = renderCanvas.getContext('2d');
+            if (appState.pdfDoc) {
+                const page = await appState.pdfDoc.getPage(appState.currentPage);
+                const scale = 2.0; // Độ phân giải cao sắc nét để cắt đồ thị & OCR
+                const viewport = page.getViewport({ scale });
+                renderCanvas.width = viewport.width;
+                renderCanvas.height = viewport.height;
+                await page.render({ canvasContext: ctx, viewport }).promise;
+            } else if (appState.imageSource) {
+                renderCanvas.width = appState.imageSource.naturalWidth;
+                renderCanvas.height = appState.imageSource.naturalHeight;
+                ctx.drawImage(appState.imageSource, 0, 0);
+            }
+
+            overlayCanvas.width = renderCanvas.width;
+            overlayCanvas.height = renderCanvas.height;
+
+            // Cập nhật UI điều hướng trang
+            document.getElementById('pageIndicatorText').textContent = `Trang ${appState.currentPage} / ${appState.totalPages}`;
+            document.getElementById('prevPageBtn').disabled = appState.currentPage <= 1;
+            document.getElementById('nextPageBtn').disabled = appState.currentPage >= appState.totalPages;
+            document.getElementById('checkCurrentPageBox').checked = appState.selectedPagesSet.has(appState.currentPage);
+
+            redrawCropOverlays();
+            refreshFiguresGallery();
+        }
+
+        document.getElementById('prevPageBtn').addEventListener('click', async () => {
+            if (appState.currentPage > 1) {
+                appState.currentPage--;
+                appState.activeCropId = null;
+                await renderCurrentSourcePage();
+            }
+        });
+
+        document.getElementById('nextPageBtn').addEventListener('click', async () => {
+            if (appState.currentPage < appState.totalPages) {
+                appState.currentPage++;
+                appState.activeCropId = null;
+                await renderCurrentSourcePage();
+            }
+        });
+
+        document.getElementById('checkCurrentPageBox').addEventListener('change', (e) => {
+            if (e.target.checked) appState.selectedPagesSet.add(appState.currentPage);
+            else appState.selectedPagesSet.delete(appState.currentPage);
+        });
+
+        document.getElementById('pageRangeMode').addEventListener('change', (e) => {
+            document.getElementById('rangeInputsBox').classList.toggle('hidden', e.target.value !== 'range');
+            document.getElementById('customPagesBox').classList.toggle('hidden', e.target.value !== 'custom');
+        });
+
+        // =====================================================================
+        // 4. CÔNG CỤ KHUNG CẮT HÌNH VẼ / ĐỒ THỊ & GỌT VIỀN TRẮNG
+        // =====================================================================
+        let isDraggingCrop = false;
+        let dragStart = { x: 0, y: 0 };
+        let dragCurrent = { x: 0, y: 0 };
+
+        function getCanvasCoords(evt) {
+            const rect = overlayCanvas.getBoundingClientRect();
+            const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            const scaleX = overlayCanvas.width / rect.width;
+            const scaleY = overlayCanvas.height / rect.height;
+            return {
+                x: Math.max(0, Math.min(overlayCanvas.width, (clientX - rect.left) * scaleX)),
+                y: Math.max(0, Math.min(overlayCanvas.height, (clientY - rect.top) * scaleY))
+            };
+        }
+
+        function startCropDrag(evt) {
+            if (!appState.cropModeEnabled || (!appState.pdfDoc && !appState.imageSource)) return;
+            evt.preventDefault();
+            const pt = getCanvasCoords(evt);
+
+            // Kiểm tra xem người dùng có bấm chọn lại một khung đã có sẵn không
+            const pageCrops = appState.cropsByPage[appState.currentPage] || [];
+            for (let i = pageCrops.length - 1; i >= 0; i--) {
+                const c = pageCrops[i];
+                if (pt.x >= c.x && pt.x <= c.x + c.w && pt.y >= c.y && pt.y <= c.y + c.h) {
+                    appState.activeCropId = c.id;
+                    redrawCropOverlays();
+                    return;
+                }
+            }
+
+            isDraggingCrop = true;
+            dragStart = pt;
+            dragCurrent = pt;
+        }
+
+        function moveCropDrag(evt) {
+            if (!isDraggingCrop) return;
+            evt.preventDefault();
+            dragCurrent = getCanvasCoords(evt);
+            redrawCropOverlays();
+        }
+
+        function endCropDrag() {
+            if (!isDraggingCrop) return;
+            isDraggingCrop = false;
+
+            const x = Math.min(dragStart.x, dragCurrent.x);
+            const y = Math.min(dragStart.y, dragCurrent.y);
+            const w = Math.abs(dragCurrent.x - dragStart.x);
+            const h = Math.abs(dragCurrent.y - dragStart.y);
+
+            if (w > 18 && h > 18) {
+                appState.figureCounter++;
+                const figId = `fig_${appState.figureCounter}`;
+                const dataUrl = extractCroppedDataUrl(x, y, w, h);
+
+                if (!appState.cropsByPage[appState.currentPage]) appState.cropsByPage[appState.currentPage] = [];
+                appState.cropsByPage[appState.currentPage].push({ id: figId, page: appState.currentPage, x, y, w, h, dataUrl });
+                appState.activeCropId = figId;
+                showToast(`Đã cắt hình [[FIG:${figId}]] (Trang ${appState.currentPage})`, 'success');
+            }
+
+            redrawCropOverlays();
+            refreshFiguresGallery();
+        }
+
+        overlayCanvas.addEventListener('mousedown', startCropDrag);
+        overlayCanvas.addEventListener('mousemove', moveCropDrag);
+        window.addEventListener('mouseup', endCropDrag);
+        overlayCanvas.addEventListener('touchstart', startCropDrag, { passive: false });
+        overlayCanvas.addEventListener('touchmove', moveCropDrag, { passive: false });
+        window.addEventListener('touchend', endCropDrag);
+
+        function extractCroppedDataUrl(x, y, w, h) {
+            const temp = document.createElement('canvas');
+            temp.width = Math.round(w);
+            temp.height = Math.round(h);
+            const tCtx = temp.getContext('2d');
+            tCtx.drawImage(renderCanvas, x, y, w, h, 0, 0, temp.width, temp.height);
+            return temp.toDataURL('image/png');
+        }
+
+        function redrawCropOverlays() {
+            const ctx = overlayCanvas.getContext('2d');
+            ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+            const pageCrops = appState.cropsByPage[appState.currentPage] || [];
+            pageCrops.forEach(c => {
+                const isSelected = c.id === appState.activeCropId;
+                ctx.fillStyle = isSelected ? 'rgba(245, 158, 11, 0.18)' : 'rgba(37, 99, 235, 0.12)';
+                ctx.fillRect(c.x, c.y, c.w, c.h);
+
+                ctx.lineWidth = isSelected ? 3 : 2;
+                ctx.strokeStyle = isSelected ? '#d97706' : '#2563eb';
+                ctx.strokeRect(c.x, c.y, c.w, c.h);
+
+                // Nhãn mã hình
+                ctx.fillStyle = isSelected ? '#d97706' : '#2563eb';
+                ctx.fillRect(c.x, Math.max(0, c.y - 24), 110, 24);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 13px Inter, sans-serif';
+                ctx.fillText(`[[FIG:${c.id}]]`, c.x + 6, Math.max(16, c.y - 7));
             });
-            out += '</table>';
-          }
-          continue;
+
+            if (isDraggingCrop) {
+                const x = Math.min(dragStart.x, dragCurrent.x);
+                const y = Math.min(dragStart.y, dragCurrent.y);
+                const w = Math.abs(dragCurrent.x - dragStart.x);
+                const h = Math.abs(dragCurrent.y - dragStart.y);
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 4]);
+                ctx.strokeRect(x, y, w, h);
+                ctx.setLineDash([]);
+            }
+
+            const totalCrops = Object.values(appState.cropsByPage).reduce((acc, arr) => acc + arr.length, 0);
+            document.getElementById('cropCounterBadge').textContent = `✂ ${totalCrops} hình`;
+            document.getElementById('figuresTabCount').textContent = totalCrops;
         }
 
-        const lines = trimmed.split('\n').map(l => l.trim());
-        if (lines.length >= 2 && lines[0].startsWith('|') && lines[1].includes('---')) {
-          out += '<table class="data-table">';
-          lines.forEach((line, idx) => {
-            if (idx === 1) return;
-            const cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|');
-            const tag = idx === 0 ? 'th' : 'td';
-            out += '<tr>' + cells.map(c => `<${tag}>${formatInlineHtml(c.trim(), figsMap)}</${tag}>`).join('') + '</tr>';
-          });
-          out += '</table>';
-          continue;
+        // Gọt viền trắng tự động cho khung đang chọn
+        function trimWhiteBordersFromDataUrl(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const c = document.createElement('canvas');
+                    c.width = img.width;
+                    c.height = img.height;
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    const imgData = ctx.getImageData(0, 0, c.width, c.height);
+                    const d = imgData.data;
+
+                    let minX = c.width, minY = c.height, maxX = 0, maxY = 0;
+                    for (let y = 0; y < c.height; y++) {
+                        for (let x = 0; x < c.width; x++) {
+                            const idx = (y * c.width + x) * 4;
+                            const r = d[idx], g = d[idx + 1], b = d[idx + 2], a = d[idx + 3];
+                            if (a > 20 && (r < 245 || g < 245 || b < 245)) {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+
+                    if (maxX <= minX || maxY <= minY) return resolve(dataUrl);
+
+                    const pad = 6;
+                    minX = Math.max(0, minX - pad);
+                    minY = Math.max(0, minY - pad);
+                    maxX = Math.min(c.width - 1, maxX + pad);
+                    maxY = Math.min(c.height - 1, maxY + pad);
+
+                    const outW = maxX - minX + 1;
+                    const outH = maxY - minY + 1;
+                    const out = document.createElement('canvas');
+                    out.width = outW;
+                    out.height = outH;
+                    out.getContext('2d').drawImage(c, minX, minY, outW, outH, 0, 0, outW, outH);
+                    resolve(out.toDataURL('image/png'));
+                };
+                img.src = dataUrl;
+            });
         }
 
-        if (trimmed.startsWith('## ')) {
-          const { align, cleanText } = extractAlignDirective(trimmed.slice(3).trim());
-          const alignStyle = align ? ` style="text-align:${align}"` : '';
-          out += `<h2 class="font-bold text-lg mt-3 mb-1"${alignStyle}>${formatInlineHtml(cleanText, figsMap)}</h2>`;
-          continue;
+        document.getElementById('trimWhiteCropBtn').addEventListener('click', async () => {
+            const pageCrops = appState.cropsByPage[appState.currentPage] || [];
+            const target = pageCrops.find(c => c.id === appState.activeCropId) || pageCrops[pageCrops.length - 1];
+            if (!target) {
+                showToast('Hãy kéo chuột tạo hoặc chọn một khung cắt trước!', 'warning');
+                return;
+            }
+            target.dataUrl = await trimWhiteBordersFromDataUrl(target.dataUrl);
+            refreshFiguresGallery();
+            updateWordA4Preview();
+            showToast(`Đã gọt viền trắng sắc nét cho [[FIG:${target.id}]]!`, 'success');
+        });
+
+        document.getElementById('deleteActiveCropBtn').addEventListener('click', () => {
+            const pageCrops = appState.cropsByPage[appState.currentPage] || [];
+            if (pageCrops.length === 0) return;
+            if (appState.activeCropId) {
+                appState.cropsByPage[appState.currentPage] = pageCrops.filter(c => c.id !== appState.activeCropId);
+                appState.activeCropId = null;
+            } else {
+                pageCrops.pop();
+            }
+            redrawCropOverlays();
+            refreshFiguresGallery();
+            updateWordA4Preview();
+            showToast('Đã xóa khung cắt hình.', 'info');
+        });
+
+        function refreshFiguresGallery() {
+            const grid = document.getElementById('figuresGalleryGrid');
+            const allCrops = Object.values(appState.cropsByPage).flat();
+            if (allCrops.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-12 italic">Chưa có hình vẽ nào được cắt. Kéo chuột trên tài liệu bên trái để tạo khung cắt!</div>`;
+                return;
+            }
+
+            grid.innerHTML = allCrops.map(c => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">[[FIG:${c.id}]]</span>
+                        <span class="text-[11px] text-slate-400">Trang ${c.page}</span>
+                    </div>
+                    <div class="bg-white p-2 rounded-lg border border-slate-200 flex items-center justify-center min-h-[120px]">
+                        <img src="${c.dataUrl}" class="max-h-40 w-auto object-contain" alt="${c.id}">
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="copyFigTag('${c.id}')" class="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">
+                            Copy [[FIG:${c.id}]]
+                        </button>
+                        <button type="button" onclick="removeCropById('${c.id}')" class="px-2.5 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold rounded-lg">
+                            Xóa
+                        </button>
+                    </div>
+                </div>
+            `).join('');
         }
 
-        for (const rawLine of lines) {
-          const singleFig = rawLine.match(/^\[\[FIG:([^\]]+)\]\]$/);
-          if (singleFig && figsMap[singleFig[1]]) {
-            out += `<div class="my-2 text-center"><img src="${figsMap[singleFig[1]].dataUrl}" class="max-w-full max-h-72 mx-auto border border-slate-200 rounded p-1" /></div>`;
-            continue;
-          }
-          const { align, cleanText } = extractAlignDirective(rawLine);
-          const isStandaloneDisplayMath = /^\$\$[\s\S]+\$\$$/.test(cleanText.trim());
-          const effectiveAlign = align || (isStandaloneDisplayMath ? 'center' : 'left');
-          out += `<p style="text-align:${effectiveAlign}">${formatInlineHtml(cleanText, figsMap)}</p>`;
-        }
-      }
-      return out;
-    }
+        window.copyFigTag = (figId) => {
+            const tag = `[[FIG:${figId}]]`;
+            const tmp = document.createElement('input');
+            tmp.value = tag;
+            document.body.appendChild(tmp);
+            tmp.select();
+            document.execCommand('copy');
+            document.body.removeChild(tmp);
+            showToast(`Đã sao chép thẻ ${tag} — dán vào chỗ cần chèn ảnh!`, 'success');
+        };
 
-    paperSheet.innerHTML = renderBlocksList(splitTopLevelBlocks(markup));
-    if (window.MathJax && MathJax.typesetPromise) {
-      MathJax.typesetPromise([paperSheet]).catch(() => {});
-    }
-  }
+        window.removeCropById = (figId) => {
+            for (const p of Object.keys(appState.cropsByPage)) {
+                appState.cropsByPage[p] = appState.cropsByPage[p].filter(c => c.id !== figId);
+            }
+            redrawCropOverlays();
+            refreshFiguresGallery();
+            updateWordA4Preview();
+        };
 
-  // =========================================================================
-  // NATIVE DOCX GENERATOR (WORD OMML EQUATIONS, MERGED TABLES & EMBEDDED IMAGES)
-  // =========================================================================
+        // =====================================================================
+        // 5. GỌI GEMINI AI CHUYỂN ĐỔI TRANG PDF/ẢNH & OCR VÙNG CHỌN (CÓ TỰ DỰ PHÒNG)
+        // =====================================================================
+        function buildGeminiPrompt(pageNum, pageCrops) {
+            const figMode = document.getElementById('optFigureMode').value;
+            const contentMode = document.getElementById('optContentMode').value;
 
-  function xmlEscape(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
-  }
+            const cropTagsText = pageCrops.length > 0
+                ? `Người dùng đã cắt sẵn các hình trên trang này với mã: ${pageCrops.map(c => `[[FIG:${c.id}]]`).join(', ')}. Hãy chèn đúng thẻ [[FIG:mã_hình]] vào đúng vị trí tương ứng trong văn bản.`
+                : (figMode === 'manual_only'
+                    ? 'Không tự chèn thẻ hình nếu người dùng chưa cắt.'
+                    : 'Nếu gặp hình vẽ/đồ thị quan trọng mà chưa có mã cắt, hãy ghi chú ngắn [Hình vẽ minh họa].');
 
-  function latexToOmml(latex) {
-    try {
-      if (!window.temml) return null;
-      const mmlStr = temml.renderToString(latex, { xml: true, displayMode: false });
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(mmlStr, 'application/xml');
-      const mathEl = doc.querySelector('math');
-      if (!mathEl) return null;
-      const innerOmml = convertMmlChildren(mathEl);
-      if (!innerOmml || !innerOmml.trim()) return null;
-      return `<m:oMath>${innerOmml}</m:oMath>`;
-    } catch (e) {
-      return null;
-    }
-  }
+            const strictInstruction = contentMode === 'strict'
+                ? 'Giữ nguyên 100% nội dung, từ ngữ, ký hiệu và số liệu gốc.'
+                : 'Giữ nguyên toàn bộ nội dung gốc, chỉ chuẩn hóa nhẹ lỗi khoảng trắng hoặc dấu câu đánh máy.';
 
-  function ommlRun(text, upright = false) {
-    if (!text) return '';
-    const mPr = upright ? '<m:rPr><m:sty m:val="p"/></m:rPr>' : '';
-    return `<m:r>${mPr}<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr><m:t xml:space="preserve">${xmlEscape(text)}</m:t></m:r>`;
-  }
-
-  function ensureNonEmptyOmml(xml) {
-    return xml && xml.trim() ? xml : ommlRun(' ');
-  }
-
-  function convertMmlChildren(parent) {
-    let out = '';
-    for (const node of parent.childNodes) {
-      if (node.nodeType === 3) {
-        const t = node.textContent.trim();
-        if (t) out += ommlRun(t);
-      } else if (node.nodeType === 1) {
-        out += convertMmlNode(node);
-      }
-    }
-    return out;
-  }
-
-  function renderTextWithExamColor(text, bold, italic, underline, superSub) {
-    if (!examPresetSelect || examPresetSelect.value !== 'standard') {
-      return textRunXml(text, bold, italic, underline, superSub);
-    }
-    const parts = text.split(/((?:^|\s)[A-D]\.(?=\s))/g);
-    let out = '';
-    for (const p of parts) {
-      if (!p) continue;
-      if (/^\s?[A-D]\.$/.test(p)) {
-        const leadingSpace = p.startsWith(' ') ? ' ' : '';
-        const label = p.trim();
-        if (leadingSpace) out += textRunXml(leadingSpace, bold, italic, underline, superSub);
-        out += textRunXml(label, true, italic, underline, superSub, 'C00000');
-      } else {
-        out += textRunXml(p, bold, italic, underline, superSub);
-      }
-    }
-    return out;
-  }
-
-  function buildOmmlMatrix(mtableEl, colAlign = 'center') {
-    const trs = Array.from(mtableEl.children);
-    let maxCols = 1;
-    trs.forEach(tr => {
-      maxCols = Math.max(maxCols, tr.children.length);
-    });
-
-    let mcColsXml = '';
-    for (let c = 0; c < maxCols; c++) {
-      mcColsXml += `<m:mc><m:mcPr><m:count m:val="1"/><m:mcJc m:val="${colAlign}"/></m:mcPr></m:mc>`;
-    }
-
-    let rowsXml = '';
-    for (const tr of trs) {
-      let cellsXml = '';
-      const tds = Array.from(tr.children);
-      for (let c = 0; c < maxCols; c++) {
-        const inner = tds[c] ? convertMmlChildren(tds[c]) : '';
-        cellsXml += `<m:e>${ensureNonEmptyOmml(inner)}</m:e>`;
-      }
-      rowsXml += `<m:mr>${cellsXml}</m:mr>`;
-    }
-    return `<m:m><m:mPr><m:mcs>${mcColsXml}</m:mcs></m:mPr>${rowsXml}</m:m>`;
-  }
-
-  function convertMmlNode(el) {
-    const tag = el.localName;
-    const kids = Array.from(el.children);
-
-    switch (tag) {
-      case 'math':
-      case 'mrow':
-      case 'mstyle':
-      case 'mpadded':
-      case 'mphantom':
-        return convertMmlChildren(el);
-
-      case 'semantics':
-        return kids[0] ? convertMmlNode(kids[0]) : '';
-
-      case 'annotation':
-      case 'annotation-xml':
-        return '';
-
-      case 'mtext':
-      case 'ms':
-        return ommlRun(el.textContent, true);
-
-      case 'mi':
-      case 'mn':
-      case 'mo':
-        return ommlRun(el.textContent, false);
-
-      case 'mspace':
-        return ommlRun(' ');
-
-      case 'mfrac': {
-        const num = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        const den = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        return `<m:f><m:num>${num}</m:num><m:den>${den}</m:den></m:f>`;
-      }
-
-      case 'msqrt': {
-        const base = ensureNonEmptyOmml(convertMmlChildren(el));
-        return `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${base}</m:e></m:rad>`;
-      }
-
-      case 'mroot': {
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        const deg = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        return `<m:rad><m:deg>${deg}</m:deg><m:e>${base}</m:e></m:rad>`;
-      }
-
-      case 'msup': {
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        const sup = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        return `<m:sSup><m:e>${base}</m:e><m:sup>${sup}</m:sup></m:sSup>`;
-      }
-
-      case 'msub': {
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        const sub = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        return `<m:sSub><m:e>${base}</m:e><m:sub>${sub}</m:sub></m:sSub>`;
-      }
-
-      case 'msubsup': {
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        const sub = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        const sup = ensureNonEmptyOmml(kids[2] ? convertMmlNode(kids[2]) : '');
-        return `<m:sSubSup><m:e>${base}</m:e><m:sub>${sub}</m:sub><m:sup>${sup}</m:sup></m:sSubSup>`;
-      }
-
-      case 'mmultiscripts': {
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        let preSub = '';
-        let preSup = '';
-        let postSub = '';
-        let postSup = '';
-        let inPre = false;
-        let idx = 1;
-        while (idx < kids.length) {
-          if (kids[idx].localName === 'mprescripts') {
-            inPre = true;
-            idx++;
-            continue;
-          }
-          const subEl = kids[idx];
-          const supEl = kids[idx + 1];
-          const sXml = (subEl && subEl.localName !== 'none') ? convertMmlNode(subEl) : '';
-          const pXml = (supEl && supEl.localName !== 'none') ? convertMmlNode(supEl) : '';
-          if (inPre) {
-            if (sXml) preSub += sXml;
-            if (pXml) preSup += pXml;
-          } else {
-            if (sXml) postSub += sXml;
-            if (pXml) postSup += pXml;
-          }
-          idx += 2;
-        }
-        let out = '';
-        if (preSub || preSup) {
-          out += `<m:sPre><m:sub>${ensureNonEmptyOmml(preSub)}</m:sub><m:sup>${ensureNonEmptyOmml(preSup)}</m:sup><m:e>${base}</m:e></m:sPre>`;
-        } else {
-          out += base;
-        }
-        if (postSub && postSup) {
-          out = `<m:sSubSup><m:e>${out}</m:e><m:sub>${postSub}</m:sub><m:sup>${postSup}</m:sup></m:sSubSup>`;
-        } else if (postSub) {
-          out = `<m:sSub><m:e>${out}</m:e><m:sub>${postSub}</m:sub></m:sSub>`;
-        } else if (postSup) {
-          out = `<m:sSup><m:e>${out}</m:e><m:sup>${postSup}</m:sup></m:sSup>`;
-        }
-        return out;
-      }
-
-      case 'mover': {
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        const overText = kids[1] ? kids[1].textContent.trim() : '';
-        if (overText === '\u20D7' || overText === '\u2192' || overText === '→') {
-          return `<m:acc><m:accPr><m:chr m:val="\u20D7"/></m:accPr><m:e>${base}</m:e></m:acc>`;
-        }
-        if (overText === '\u00AF' || overText === '\u0304' || overText === '\u203E' || overText === '¯' || overText === '‾') {
-          return `<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e>${base}</m:e></m:bar>`;
-        }
-        if (overText === '\u0302' || overText === '\u02C6' || overText === '^' || overText === 'ˆ') {
-          return `<m:acc><m:accPr><m:chr m:val="\u0302"/></m:accPr><m:e>${base}</m:e></m:acc>`;
-        }
-        const lim = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        return `<m:limUpp><m:e>${base}</m:e><m:lim>${lim}</m:lim></m:limUpp>`;
-      }
-
-      case 'munder': {
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        const lim = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        return `<m:limLow><m:e>${base}</m:e><m:lim>${lim}</m:lim></m:limLow>`;
-      }
-
-      case 'munderover': {
-        const opText = kids[0] ? kids[0].textContent.trim() : '';
-        const sub = ensureNonEmptyOmml(kids[1] ? convertMmlNode(kids[1]) : '');
-        const sup = ensureNonEmptyOmml(kids[2] ? convertMmlNode(kids[2]) : '');
-        if (['∑', '∫', '∏', '⋃', '⋂'].includes(opText)) {
-          return `<m:nary><m:naryPr><m:chr m:val="${xmlEscape(opText)}"/><m:limLoc m:val="undOvr"/></m:naryPr><m:sub>${sub}</m:sub><m:sup>${sup}</m:sup><m:e>${ommlRun(' ')}</m:e></m:nary>`;
-        }
-        const base = ensureNonEmptyOmml(kids[0] ? convertMmlNode(kids[0]) : '');
-        return `<m:limUpp><m:e><m:limLow><m:e>${base}</m:e><m:lim>${sub}</m:lim></m:limLow></m:e><m:lim>${sup}</m:lim></m:limUpp>`;
-      }
-
-      case 'mfenced': {
-        const open = el.getAttribute('open') || '(';
-        const close = el.getAttribute('close') || ')';
-        const inner = ensureNonEmptyOmml(convertMmlChildren(el));
-        return `<m:d><m:dPr><m:begChr m:val="${xmlEscape(open)}"/><m:endChr m:val="${xmlEscape(close)}"/></m:dPr><m:e>${inner}</m:e></m:d>`;
-      }
-
-      case 'mtable':
-        return buildOmmlMatrix(el, 'center');
-
-      default:
-        return convertMmlChildren(el);
-    }
-  }
-
-  function buildInlineDrawingRunXml(rId, widthPx, heightPx, imgIndex, maxWidthEmu = 2400000) {
-    const maxEmuH = 1800000;
-    let cx = Math.round(widthPx * 9525);
-    let cy = Math.round(heightPx * 9525);
-    if (cx > maxWidthEmu) {
-      const ratio = maxWidthEmu / cx;
-      cx = maxWidthEmu;
-      cy = Math.round(cy * ratio);
-    }
-    if (cy > maxEmuH) {
-      const ratio = maxEmuH / cy;
-      cy = maxEmuH;
-      cx = Math.round(cx * ratio);
-    }
-    return `<w:r><w:drawing>
-      <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="${cx}" cy="${cy}"/>
-        <wp:docPr id="${imgIndex}" name="Picture ${imgIndex}"/>
-        <wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>
-        <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-          <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-            <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-              <pic:nvPicPr><pic:cNvPr id="${imgIndex}" name="image${imgIndex}.png"/><pic:cNvPicPr/></pic:nvPicPr>
-              <pic:blipFill>
-                <a:blip r:embed="${rId}"/>
-                <a:stretch><a:fillRect/></a:stretch>
-              </pic:blipFill>
-              <pic:spPr>
-                <a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
-                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-              </pic:spPr>
-            </pic:pic>
-          </a:graphicData>
-        </a:graphic>
-      </wp:inline>
-    </w:drawing></w:r>`;
-  }
-
-  async function parseLineToWordXml(line, mathMode, figsMap = null, mediaFiles = null, forceBold = false) {
-    const normalized = line
-      .replace(/<b>([\s\S]*?)<\/b>/gi, '**$1**')
-      .replace(/<strong>([\s\S]*?)<\/strong>/gi, '**$1**')
-      .replace(/<i>([\s\S]*?)<\/i>/gi, '*$1*')
-      .replace(/<em>([\s\S]*?)<\/em>/gi, '*$1*');
-
-    const tokens = normalized.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\[\[FIG:[^\]]+\]\])/g);
-    let xml = '';
-
-    for (const token of tokens) {
-      if (!token) continue;
-
-      const figMatch = token.match(/^\[\[FIG:([^\]]+)\]\]$/);
-      if (figMatch && figsMap && mediaFiles) {
-        const fig = figsMap[figMatch[1]];
-        if (fig && fig.dataUrl) {
-          const imgIdx = mediaFiles.length + 1;
-          const rId = `rIdImg${imgIdx}`;
-          const fileName = `image${imgIdx}.png`;
-          const base64 = fig.dataUrl.split(',')[1];
-          mediaFiles.push({ rId, fileName, base64 });
-          const dims = await getImageDimensions(fig.dataUrl);
-          xml += buildInlineDrawingRunXml(rId, dims.width, dims.height, imgIdx);
-        }
-        continue;
-      }
-
-      if ((token.startsWith('$$') && token.endsWith('$$')) || (token.startsWith('$') && token.endsWith('$'))) {
-        const isDisplay = token.startsWith('$$');
-        const innerLatex = isDisplay ? token.slice(2, -2).trim() : token.slice(1, -1).trim();
-
-        if (mathMode === 'omml') {
-          const oMath = latexToOmml(innerLatex);
-          if (oMath) {
-            xml += oMath;
-            continue;
-          }
-        }
-        xml += textRunXml(token, forceBold, false);
-      } else {
-        const styleParts = token.split(/(\*\*[^*]+?\*\*|\*[^*]+?\*|<u>[\s\S]+?<\/u>|<sup>[\s\S]+?<\/sup>|<sub>[\s\S]+?<\/sub>)/gi);
-        for (const part of styleParts) {
-          if (!part) continue;
-          if (part.startsWith('**') && part.endsWith('**')) {
-            xml += renderTextWithExamColor(part.slice(2, -2), true, false, false, '');
-          } else if (part.startsWith('*') && part.endsWith('*')) {
-            xml += renderTextWithExamColor(part.slice(1, -1), forceBold, true, false, '');
-          } else if (/^<u>[\s\S]+<\/u>$/i.test(part)) {
-            xml += renderTextWithExamColor(part.slice(3, -4), forceBold, false, true, '');
-          } else if (/^<sup>[\s\S]+<\/sup>$/i.test(part)) {
-            xml += renderTextWithExamColor(part.slice(5, -6), forceBold, false, false, 'sup');
-          } else if (/^<sub>[\s\S]+<\/sub>$/i.test(part)) {
-            xml += renderTextWithExamColor(part.slice(5, -6), forceBold, false, false, 'sub');
-          } else {
-            xml += renderTextWithExamColor(part, forceBold, false, false, '');
-          }
-        }
-      }
-    }
-    return xml;
-  }
-
-  function buildImageDrawingXml(rId, widthPx, heightPx, imgIndex, maxWidthEmu = 5220000) {
-    const maxEmuH = 3800000;
-    let cx = Math.round(widthPx * 9525);
-    let cy = Math.round(heightPx * 9525);
-    if (cx > maxWidthEmu) {
-      const ratio = maxWidthEmu / cx;
-      cx = maxWidthEmu;
-      cy = Math.round(cy * ratio);
-    }
-    if (cy > maxEmuH) {
-      const ratio = maxEmuH / cy;
-      cy = maxEmuH;
-      cx = Math.round(cx * ratio);
-    }
-
-    return `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="60" w:after="60"/></w:pPr><w:r><w:drawing>
-      <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="${cx}" cy="${cy}"/>
-        <wp:docPr id="${imgIndex}" name="Picture ${imgIndex}"/>
-        <wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>
-        <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-          <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-            <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-              <pic:nvPicPr><pic:cNvPr id="${imgIndex}" name="image${imgIndex}.png"/><pic:cNvPicPr/></pic:nvPicPr>
-              <pic:blipFill>
-                <a:blip r:embed="${rId}"/>
-                <a:stretch><a:fillRect/></a:stretch>
-              </pic:blipFill>
-              <pic:spPr>
-                <a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
-                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-              </pic:spPr>
-            </pic:pic>
-          </a:graphicData>
-        </a:graphic>
-      </wp:inline>
-    </w:drawing></w:r></w:p>`;
-  }
-
-  async function getImageDimensions(dataUrl) {
-    return new Promise(resolve => {
-      const img = new Image();
-      img.onload = () => resolve({ width: img.width, height: img.height });
-      img.onerror = () => resolve({ width: 320, height: 200 });
-      img.src = dataUrl;
-    });
-  }
-
-  function cssColorToHex(colorStr) {
-    if (!colorStr) return '';
-    const trimmed = colorStr.trim();
-    const hexMatch = trimmed.match(/^#([0-9a-fA-F]{6})$/);
-    if (hexMatch) return hexMatch[1].toUpperCase();
-    const shortHex = trimmed.match(/^#([0-9a-fA-F]{3})$/);
-    if (shortHex) {
-      const [r, g, b] = shortHex[1].split('');
-      return `${r}${r}${g}${g}${b}${b}`.toUpperCase();
-    }
-    const rgbMatch = trimmed.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
-    if (rgbMatch) {
-      const toHex = n => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0').toUpperCase();
-      return `${toHex(rgbMatch[1])}${toHex(rgbMatch[2])}${toHex(rgbMatch[3])}`;
-    }
-    return '';
-  }
-
-  async function buildWordTableFromGrid(gridRows, totalWidthDxa, mathMode, withBorders = true, figsMap = null, mediaFiles = null) {
-    if (!gridRows || gridRows.length === 0) return '';
-    const colCount = Math.max(...gridRows.map(r => r.reduce((acc, c) => acc + (c.colspan || 1), 0)));
-    const colWidthDxa = Math.floor(totalWidthDxa / Math.max(1, colCount));
-
-    let gridXml = '<w:tblGrid>';
-    for (let c = 0; c < colCount; c++) gridXml += `<w:gridCol w:w="${colWidthDxa}"/>`;
-    gridXml += '</w:tblGrid>';
-
-    const vMergeTracker = Array(colCount).fill(0);
-    let rowsXml = '';
-
-    for (let rIdx = 0; rIdx < gridRows.length; rIdx++) {
-      const rowCells = gridRows[rIdx];
-      let trXml = '<w:tr><w:trPr><w:cantSplit/>';
-      if (rIdx === 0 && withBorders) trXml += '<w:tblHeader/>';
-      trXml += '</w:trPr>';
-
-      let colCursor = 0;
-      let cellIdx = 0;
-
-      while (colCursor < colCount) {
-        if (vMergeTracker[colCursor] > 0) {
-          vMergeTracker[colCursor]--;
-          trXml += `<w:tc><w:tcPr><w:tcW w:w="${colWidthDxa}" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>`;
-          colCursor++;
-          continue;
+            return `Bạn là chuyên gia số hóa đề thi Toán, Vật Lí, Hóa Học, Sinh Học sang chuẩn Microsoft Word.
+Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này theo các quy tắc nghiêm ngặt sau:1. ${strictInstruction}2. Công thức toán học / vật lí / hóa học: BẮT BUỘC viết bằng cú pháp LaTeX chuẩn trong cặp dấu $...$ (công thức cùng dòng) hoặc $$...$$ (công thức độc lập). Ví dụ: $\\frac{1}{2}mv^2$, $x = A\\cos(\\omega t + \\varphi)$.3. Bảng biểu (kể cả bảng gộp ô): Trình bày bằng thẻ HTML <table>...</table> chuẩn xác với thuộc tính colspan và rowspan nếu có gộp ô.4. Hình vẽ / Đồ thị: ${cropTagsText}5. Đề thi trắc nghiệm: Giữ nguyên định dạng các câu hỏi (Câu 1., Câu 2....) và các phương án A., B., C., D. xuống dòng rõ ràng.6. Chỉ trả về nội dung đã trích xuất, không thêm lời mở đầu hay giải thích thừa.`;
         }
 
-        const cell = rowCells[cellIdx++];
-        if (!cell) {
-          trXml += `<w:tc><w:tcPr><w:tcW w:w="${colWidthDxa}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`;
-          colCursor++;
-          continue;
+        async function callGeminiVisionWithFallback(base64Png, promptText, signal) {
+            const apiKey = apiKeyInput.value.trim();
+            if (!apiKey) throw new Error('MISSING_API_KEY');
+
+            const selectedModel = document.getElementById('optModel').value;
+            const modelsToTry = [selectedModel, 'gemini-2.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
+            const cleanBase64 = base64Png.replace(/^data:image\/\w+;base64,/, '');
+
+            let lastError = null;
+            for (const modelId of modelsToTry) {
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    signal,
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { text: promptText },
+                                { inline_data: { mime_type: 'image/png', data: cleanBase64 } }
+                            ]
+                        }],
+                        generationConfig: { temperature: 0.1 }
+                    })
+                });
+
+                const data = await response.json();
+                if (response.ok && data.candidates && data.candidates[0]?.content?.parts) {
+                    return data.candidates[0].content.parts.map(p => p.text || '').join('');
+                }
+                lastError = new Error(data.error?.message || `HTTP ${response.status}`);
+                if (response.status !== 404) break;
+            }
+            throw lastError;
         }
 
-        const cs = Math.max(1, cell.colspan || 1);
-        const rs = Math.max(1, cell.rowspan || 1);
-        const cellW = colWidthDxa * cs;
-
-        let tcPr = `<w:tcW w:w="${cellW}" w:type="dxa"/><w:vAlign w:val="${withBorders ? 'center' : 'top'}"/>`;
-        if (cs > 1) tcPr += `<w:gridSpan w:val="${cs}"/>`;
-        if (rs > 1) {
-          tcPr += '<w:vMerge w:val="restart"/>';
-          for (let k = 0; k < cs && colCursor + k < colCount; k++) {
-            vMergeTracker[colCursor + k] = rs - 1;
-          }
+        async function renderPageToBase64(pageNum) {
+            if (appState.pdfDoc) {
+                const page = await appState.pdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 2.0 });
+                const c = document.createElement('canvas');
+                c.width = viewport.width;
+                c.height = viewport.height;
+                await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+                return c.toDataURL('image/png');
+            } else if (appState.imageSource) {
+                const c = document.createElement('canvas');
+                c.width = appState.imageSource.naturalWidth;
+                c.height = appState.imageSource.naturalHeight;
+                c.getContext('2d').drawImage(appState.imageSource, 0, 0);
+                return c.toDataURL('image/png');
+            }
+            return null;
         }
-        if (cell.bgHex) {
-          tcPr += `<w:shd w:val="clear" w:color="auto" w:fill="${cell.bgHex}"/>`;
+
+        // Chuyển trang hiện tại
+        document.getElementById('convertCurrentPageBtn').addEventListener('click', async () => {
+            if (!appState.pdfDoc && !appState.imageSource) {
+                showToast('Vui lòng tải file PDF/Ảnh hoặc nhấn "Nạp Đề Mẫu" trước!', 'warning');
+                return;
+            }
+            await processPagesList([appState.currentPage]);
+        });
+
+        // Chuyển các trang đã chọn
+        document.getElementById('convertBatchPagesBtn').addEventListener('click', async () => {
+            if (!appState.pdfDoc && !appState.imageSource) {
+                showToast('Vui lòng tải file PDF/Ảnh trước!', 'warning');
+                return;
+            }
+            const mode = document.getElementById('pageRangeMode').value;
+            let pages = [];
+
+            if (mode === 'all') {
+                for (let i = 1; i <= appState.totalPages; i++) pages.push(i);
+            } else if (mode === 'range') {
+                const s = Math.max(1, parseInt(document.getElementById('rangeStartInput').value) || 1);
+                const e = Math.min(appState.totalPages, parseInt(document.getElementById('rangeEndInput').value) || 1);
+                for (let i = Math.min(s, e); i <= Math.max(s, e); i++) pages.push(i);
+            } else {
+                const raw = document.getElementById('customPagesInput').value;
+                const parts = raw.split(',');
+                const set = new Set();
+                parts.forEach(p => {
+                    const m = p.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+                    if (m) {
+                        for (let i = parseInt(m[1]); i <= parseInt(m[2]); i++) {
+                            if (i >= 1 && i <= appState.totalPages) set.add(i);
+                        }
+                    } else {
+                        const n = parseInt(p.trim());
+                        if (n >= 1 && n <= appState.totalPages) set.add(n);
+                    }
+                });
+                pages = Array.from(set).sort((a, b) => a - b);
+            }
+
+            if (pages.length === 0) {
+                showToast('Không có trang hợp lệ nào được chọn.', 'warning');
+                return;
+            }
+            await processPagesList(pages);
+        });
+
+        async function processPagesList(pages) {
+            appState.abortController = new AbortController();
+            try {
+                for (let i = 0; i < pages.length; i++) {
+                    const pNum = pages[i];
+                    setProcessingStatus(true, `Đang xử lí trang ${pNum} (${i + 1}/${pages.length})...`);
+                    const base64Img = await renderPageToBase64(pNum);
+                    const pageCrops = appState.cropsByPage[pNum] || [];
+                    const prompt = buildGeminiPrompt(pNum, pageCrops);
+                    const resultText = await callGeminiVisionWithFallback(base64Img, prompt, appState.abortController.signal);
+                    appState.pageOutputs[pNum] = resultText.trim();
+                    syncMergedOutputsToEditor();
+                }
+                setProcessingStatus(false);
+                showToast(`Hoàn tất chuyển đổi ${pages.length} trang sang định dạng Word!`, 'success');
+            } catch (err) {
+                setProcessingStatus(false);
+                if (err.name === 'AbortError') {
+                    showToast('Đã dừng quá trình chuyển đổi theo yêu cầu.', 'warning');
+                } else if (err.message === 'MISSING_API_KEY') {
+                    showToast('Vui lòng nhập Gemini API Key ở thanh trên cùng hoặc bấm "Nạp Đề Mẫu" để dùng thử ngay!', 'warning');
+                } else {
+                    showToast(`Lỗi chuyển đổi: ${err.message}`, 'error');
+                }
+            }
         }
 
-        let cellInnerXml = cell.rawXml || '';
-        if (!cellInnerXml) {
-          const cellLines = (cell.text || '').split(/<br\s*\/?>|\n/i);
-          for (const cl of cellLines) {
-            const effectiveAlign = cell.align || ((cell.isHeader || (rIdx === 0 && withBorders)) ? 'center' : '');
-            const wordAlign = effectiveAlign === 'justify' ? 'both' : effectiveAlign;
-            const alignTag = wordAlign ? `<w:jc w:val="${wordAlign}"/>` : '';
-            const lineXml = await parseLineToWordXml(cl.trim(), mathMode, figsMap, mediaFiles, Boolean(cell.isHeader));
-            cellInnerXml += `<w:p><w:pPr>${alignTag}<w:spacing w:before="30" w:after="30"/></w:pPr>${lineXml}</w:p>`;
-          }
+        document.getElementById('stopProcessingBtn').addEventListener('click', () => {
+            if (appState.abortController) appState.abortController.abort();
+        });
+
+        // OCR riêng vùng khung đang cắt chọn
+        document.getElementById('ocrSelectedCropBtn').addEventListener('click', async () => {
+            const pageCrops = appState.cropsByPage[appState.currentPage] || [];
+            const target = pageCrops.find(c => c.id === appState.activeCropId) || pageCrops[pageCrops.length - 1];
+            if (!target) {
+                showToast('Hãy kéo chuột khoanh một vùng trên tài liệu bên trái trước khi bấm OCR vùng chọn!', 'warning');
+                return;
+            }
+
+            appState.abortController = new AbortController();
+            setProcessingStatus(true, `Đang OCR vùng chọn [[FIG:${target.id}]]...`);
+            try {
+                const prompt = buildGeminiPrompt(appState.currentPage, []);
+                const text = await callGeminiVisionWithFallback(target.dataUrl, prompt, appState.abortController.signal);
+                setProcessingStatus(false);
+
+                const editor = document.getElementById('rawContentEditor');
+                editor.value = (editor.value ? editor.value + '\n\n' : '') + text.trim();
+                updateWordA4Preview();
+                showToast('Đã OCR vùng chọn và chèn vào bản Word!', 'success');
+            } catch (err) {
+                setProcessingStatus(false);
+                if (err.message === 'MISSING_API_KEY') {
+                    showToast('Vui lòng nhập Gemini API Key ở góc trên để sử dụng OCR vùng chọn!', 'warning');
+                } else {
+                    showToast(`Lỗi OCR: ${err.message}`, 'error');
+                }
+            }
+        });
+
+        // =====================================================================
+        // 6. KẾT XUẤT XEM TRƯỚC KHỔ A4 (TIMES NEW ROMAN 13PT) & CHỈNH SỬA
+        // =====================================================================
+        function syncMergedOutputsToEditor() {
+            const sortedPages = Object.keys(appState.pageOutputs).map(Number).sort((a, b) => a - b);
+            const combined = sortedPages.map(p => appState.pageOutputs[p]).join('\n\n');
+            document.getElementById('rawContentEditor').value = combined;
+            updateWordA4Preview();
         }
-        if (!cellInnerXml) cellInnerXml = '<w:p/>';
 
-        trXml += `<w:tc><w:tcPr>${tcPr}</w:tcPr>${cellInnerXml}</w:tc>`;
-        colCursor += cs;
-      }
+        function getFigureMapById() {
+            const map = {};
+            Object.values(appState.cropsByPage).flat().forEach(c => { map[c.id] = c.dataUrl; });
+            return map;
+        }
 
-      trXml += '</w:tr>';
-      rowsXml += trXml;
-    }
+        function formatLineForA4Preview(line, figMap, isExamRed) {
+            let trimmed = line.trim();
+            if (!trimmed) return '';
 
-    const bordersXml = withBorders
-      ? `<w:tblBorders>
-          <w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>
-          <w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/>
-          <w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/>
-          <w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/>
-          <w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/>
-          <w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/>
-        </w:tblBorders>`
-      : `<w:tblBorders>
-          <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-        </w:tblBorders>`;
+            // Thay thế thẻ [[FIG:fig_1]] bằng ảnh cắt tương ứng
+            trimmed = trimmed.replace(/\[\[FIG:([a-zA-Z0-9_-]+)\]\]/g, (m, id) => {
+                if (figMap[id]) {
+                    return `<img src="${figMap[id]}" class="fig-preview" alt="${id}">`;
+                }
+                return `<span class="text-xs font-mono bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">[Chưa tìm thấy hình ${id}]</span>`;
+            });
 
-    return `<w:tbl>
-      <w:tblPr>
-        <w:tblW w:w="${totalWidthDxa}" w:type="dxa"/>
-        <w:jc w:val="center"/>
-        ${bordersXml}
-        <w:tblCellMar>
-          <w:top w:w="50" w:type="dxa"/>
-          <w:bottom w:w="50" w:type="dxa"/>
-          <w:left w:w="80" w:type="dxa"/>
-          <w:right w:w="80" w:type="dxa"/>
-        </w:tblCellMar>
-      </w:tblPr>
-      ${gridXml}
-      ${rowsXml}
-    </w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="40"/></w:pPr></w:p>`;
-  }
+            // Nếu đã là thẻ HTML table hoặc img thì giữ nguyên
+            if (/^<(table|img|div)/i.test(trimmed)) return trimmed;
 
-  function mapCssAlignToWordJc(align) {
-    if (align === 'center') return '<w:jc w:val="center"/>';
-    if (align === 'right') return '<w:jc w:val="right"/>';
-    if (align === 'justify') return '<w:jc w:val="both"/>';
-    return '';
-  }
+            // Tô đỏ nhãn A. B. C. D. nếu chọn Mẫu Đề thi chuẩn
+            if (isExamRed) {
+                trimmed = trimmed.replace(/^(\*?[A-D]\.)(\s+)/, '<span class="ans-red">$1</span>$2');
+                trimmed = trimmed.replace(/(\s+)(\*?[B-D]\.)(\s+)/g, '$1<span class="ans-red">$2</span>$3');
+                trimmed = trimmed.replace(/^(Câu\s+\d+[:.]?)/i, '<strong>$1</strong>');
+            }
 
-  async function convertBlockToWordXml(trimmed, figsMap, mediaFiles, mathMode, maxImgWidthEmu = 5220000, tableWidthDxa = 9638) {
-    if (!trimmed) return '';
+            return `<p>${trimmed}</p>`;
+        }
 
-    if (trimmed === '---PAGE_BREAK---') {
-      return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-    }
+        function updateWordA4Preview() {
+            const raw = document.getElementById('rawContentEditor').value;
+            const sheet = document.getElementById('wordA4PreviewSheet');
+            if (!raw.trim()) {
+                sheet.innerHTML = `<p class="text-slate-400 italic text-center py-20" style="font-family: Inter, sans-serif; font-size: 10pt;">Bản xem trước chuẩn khổ A4 (Times New Roman 13pt) sẽ hiển thị tại đây...</p>`;
+                return;
+            }
 
-    if (trimmed.startsWith('[[SIDE_BY_SIDE]]') && trimmed.endsWith('[[/SIDE_BY_SIDE]]')) {
-      const inner = trimmed.slice('[[SIDE_BY_SIDE]]'.length, -'[[/SIDE_BY_SIDE]]'.length).trim();
-      const parts = inner.split('[[RIGHT_COL]]');
-      const leftBlocks = splitTopLevelBlocks((parts[0] || '').trim());
-      const rightBlocks = splitTopLevelBlocks((parts[1] || '').trim());
+            const figMap = getFigureMapById();
+            const isExamRed = document.getElementById('optTemplateStyle').value === 'exam_red';
 
-      let leftXml = '';
-      for (const lb of leftBlocks) {
-        leftXml += await convertBlockToWordXml(lb, figsMap, mediaFiles, mathMode, 3100000, 5800);
-      }
-      let rightXml = '';
-      for (const rb of rightBlocks) {
-        rightXml += await convertBlockToWordXml(rb, figsMap, mediaFiles, mathMode, 2100000, 3600);
-      }
+            // Tách giữ nguyên khối <table>...</table>
+            const chunks = raw.split(/(<table[\s\S]*?<\/table>)/gi);
+            let html = '';
 
-      const leftW = Math.round(tableWidthDxa * 0.62);
-      const rightW = tableWidthDxa - leftW;
-      return `<w:tbl>
-        <w:tblPr>
-          <w:tblW w:w="${tableWidthDxa}" w:type="dxa"/>
-          <w:jc w:val="center"/>
-          <w:tblBorders>
-            <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-            <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-            <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-            <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-            <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-            <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          </w:tblBorders>
-        </w:tblPr>
-        <w:tblGrid><w:gridCol w:w="${leftW}"/><w:gridCol w:w="${rightW}"/></w:tblGrid>
-        <w:tr>
-          <w:trPr><w:cantSplit/></w:trPr>
-          <w:tc><w:tcPr><w:tcW w:w="${leftW}" w:type="dxa"/><w:vAlign w:val="top"/></w:tcPr>${leftXml || '<w:p/>'}</w:tc>
-          <w:tc><w:tcPr><w:tcW w:w="${rightW}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${rightXml || '<w:p/>'}</w:tc>
-        </w:tr>
-      </w:tbl>`;
-    }
+            chunks.forEach(chunk => {
+                if (/^<table/i.test(chunk.trim())) {
+                    html += chunk.trim();
+                } else {
+                    chunk.split(/\r?\n/).forEach(line => {
+                        html += formatLineForA4Preview(line, figMap, isExamRed);
+                    });
+                }
+            });
 
-    const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
-    if (figMatch) {
-      const fig = figsMap[figMatch[1]];
-      if (fig && fig.dataUrl) {
-        const imgIdx = mediaFiles.length + 1;
-        const rId = `rIdImg${imgIdx}`;
-        const fileName = `image${imgIdx}.png`;
-        const base64 = fig.dataUrl.split(',')[1];
-        mediaFiles.push({ rId, fileName, base64 });
+            sheet.innerHTML = html;
 
-        const dims = await getImageDimensions(fig.dataUrl);
-        return buildImageDrawingXml(rId, dims.width, dims.height, imgIdx, maxImgWidthEmu);
-      }
-      return '';
-    }
+            if (typeof renderMathInElement === 'function') {
+                renderMathInElement(sheet, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false },
+                        { left: '\\(', right: '\\)', display: false },
+                        { left: '\\[', right: '\\]', display: true }
+                    ],
+                    throwOnError: false
+                });
+            }
+        }
 
-    if (/^<table\b/i.test(trimmed)) {
-      const gridRows = parseHtmlTableSafely(trimmed);
-      if (!gridRows) return '';
-      return await buildWordTableFromGrid(gridRows, tableWidthDxa, mathMode, true, figsMap, mediaFiles);
-    }
+        document.getElementById('syncEditorToPreviewBtn').addEventListener('click', () => {
+            updateWordA4Preview();
+            switchRightTab('rtab-preview');
+            showToast('Đã cập nhật bản xem trước khổ A4!', 'success');
+        });
 
-    const lines = trimmed.split('\n').map(l => l.trim());
-    if (lines.length >= 2 && lines[0].startsWith('|') && lines[1].includes('---')) {
-      const gridRows = lines.filter((_, idx) => idx !== 1).map((line, rowIdx) =>
-        line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => ({
-          isHeader: rowIdx === 0,
-          text: c.trim(),
-          colspan: 1,
-          rowspan: 1
-        }))
-      );
-      return await buildWordTableFromGrid(gridRows, tableWidthDxa, mathMode, true, figsMap, mediaFiles);
-    }
+        document.getElementById('optTemplateStyle').addEventListener('change', updateWordA4Preview);
 
-    if (trimmed.startsWith('## ')) {
-      const { align, cleanText } = extractAlignDirective(trimmed.slice(3).trim());
-      const jcXml = mapCssAlignToWordJc(align);
-      const runXml = await parseLineToWordXml('**' + cleanText + '**', mathMode, figsMap, mediaFiles);
-      return `<w:p><w:pPr>${jcXml}<w:spacing w:before="120" w:after="60"/></w:pPr>${runXml}</w:p>`;
-    }
+        document.getElementById('copyMarkdownContentBtn').addEventListener('click', () => {
+            const editor = document.getElementById('rawContentEditor');
+            if (!editor.value.trim()) {
+                showToast('Chưa có nội dung để sao chép.', 'warning');
+                return;
+            }
+            editor.select();
+            document.execCommand('copy');
+            showToast('Đã sao chép toàn bộ nội dung văn bản & LaTeX!', 'success');
+        });
 
-    let pXml = '';
-    for (const rawLine of lines) {
-      const singleFig = rawLine.match(/^\[\[FIG:([^\]]+)\]\]$/);
-      if (singleFig && figsMap[singleFig[1]]) {
-        pXml += await convertBlockToWordXml(rawLine, figsMap, mediaFiles, mathMode, maxImgWidthEmu, tableWidthDxa);
-        continue;
-      }
-      const { align, cleanText } = extractAlignDirective(rawLine);
-      const isStandaloneDisplayMath = /^\$\$[\s\S]+\$\$$/.test(cleanText.trim());
-      const effectiveAlign = align || (isStandaloneDisplayMath ? 'center' : 'left');
-      const jcXml = mapCssAlignToWordJc(effectiveAlign);
-      const runXml = await parseLineToWordXml(cleanText, mathMode, figsMap, mediaFiles);
-      pXml += `<w:p><w:pPr>${jcXml}<w:spacing w:before="30" w:after="50" w:line="276" w:lineRule="auto"/></w:pPr>${runXml}</w:p>`;
-    }
-    return pXml;
-  }
+        function switchRightTab(targetId) {
+            document.querySelectorAll('.right-tab-btn').forEach(b => {
+                const active = b.dataset.rtab === targetId;
+                b.classList.toggle('bg-blue-600', active);
+                b.classList.toggle('text-white', active);
+                b.classList.toggle('text-slate-600', !active);
+                b.classList.toggle('hover:bg-slate-200', !active);
+            });
+            document.querySelectorAll('.right-tab-pane').forEach(p => p.classList.add('hidden'));
+            document.getElementById(targetId).classList.remove('hidden');
+        }
 
-  exportDocxBtn.addEventListener('click', async () => {
-    const markup = rawEditor.value || getCombinedMarkup();
-    if (!markup.trim()) {
-      showStatus('Chưa có nội dung để xuất file Word!', false, true);
-      return;
-    }
+        document.querySelectorAll('.right-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchRightTab(btn.dataset.rtab));
+        });
 
-    showStatus('Đang đóng gói file Word (.docx) chuẩn A4, bảng biểu, đồ thị & công thức...', true, false);
-    const mathMode = mathModeSelect.value;
-    const figsMap = getAllFiguresMap();
-    const zip = new JSZip();
+        // =====================================================================
+        // 7. ĐÓNG GÓI & XUẤT FILE WORD (.DOCX) CHUẨN OPENXML (EQUATION + BẢNG + ẢNH)
+        // =====================================================================
+        function escapeXml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&apos;');
+        }
 
-    const mediaFiles = [];
-    let bodyXml = '';
-    const blocks = splitTopLevelBlocks(markup);
+        // Chuyển đổi biểu thức LaTeX cơ bản & nâng cao sang Word Equation OMML (<m:oMath>)
+        function latexToOmmlXml(tex) {
+            const clean = tex.trim()
+                .replace(/\\left\(/g, '(').replace(/\\right\)/g, ')')
+                .replace(/\\left\[/g, '[').replace(/\\right\]/g, ']')
+                .replace(/\\text\{([^}]*)\}/g, '$1')
+                .replace(/\\mathrm\{([^}]*)\}/g, '$1');
 
-    for (const block of blocks) {
-      bodyXml += await convertBlockToWordXml(block, figsMap, mediaFiles, mathMode);
-    }
+            const symbols = {
+                '\\pi': 'π', '\\omega': 'ω', '\\Omega': 'Ω', '\\varphi': 'φ', '\\phi': 'ϕ',
+                '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\Delta': 'Δ', '\\delta': 'δ',
+                '\\lambda': 'λ', '\\mu': 'μ', '\\varepsilon': 'ε', '\\theta': 'θ', '\\rho': 'ρ',
+                '\\sigma': 'σ', '\\infty': '∞', '\\pm': '±', '\\times': '×', '\\div': '÷',
+                '\\cdot': '⋅', '\\le': '≤', '\\ge': '≥', '\\ne': '≠', '\\approx': '≈',
+                '\\to': '→', '\\Rightarrow': '⇒', '\\Leftrightarrow': '⇔', '\\sin': 'sin',
+                '\\cos': 'cos', '\\tan': 'tan', '\\cot': 'cot', '\\ln': 'ln', '\\log': 'log'
+            };
 
-    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Default Extension="png" ContentType="image/png"/>
-  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
-</Types>`;
+            function parseExpr(s) {
+                s = s.trim();
+                if (!s) return '';
 
-    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>`;
+                // Phân số \frac{a}{b}
+                const fracMatch = s.match(/^\\frac\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}(.*)$/);
+                if (fracMatch) {
+                    return `<m:f><m:num>${parseExpr(fracMatch[1])}</m:num><m:den>${parseExpr(fracMatch[2])}</m:den></m:f>` + parseExpr(fracMatch[3]);
+                }
 
-    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:docDefaults>
-    <w:rPrDefault>
-      <w:rPr>
-        <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>
-        <w:sz w:val="26"/>
-        <w:szCs w:val="26"/>
-      </w:rPr>
-    </w:rPrDefault>
-  </w:docDefaults>
-  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
-    <w:name w:val="Normal"/>
-    <w:rPr>
-      <w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>
-      <w:sz w:val="26"/>
-      <w:szCs w:val="26"/>
-    </w:rPr>
-  </w:style>
-</w:styles>`;
+                // Căn bậc hai \sqrt{a}
+                const sqrtMatch = s.match(/^\\sqrt\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}(.*)$/);
+                if (sqrtMatch) {
+                    return `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${parseExpr(sqrtMatch[1])}</m:e></m:rad>` + parseExpr(sqrtMatch[2]);
+                }
 
-    const docRelsItems = [
-      `<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`,
-      ...mediaFiles.map(m =>
-        `<Relationship Id="${m.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.fileName}"/>`
-      )
-    ].join('\n  ');
+                // Mũ & Chỉ số dưới: base^{sup} hoặc base_{sub}
+                const supMatch = s.match(/^([a-zA-Z0-9π ωΩφαβγΔλμθ]+)\^\{([^{}]+)\}(.*)$/);
+                if (supMatch) {
+                    return `<m:sSup><m:e>${parseExpr(supMatch[1])}</m:e><m:sup>${parseExpr(supMatch[2])}</m:sup></m:sSup>` + parseExpr(supMatch[3]);
+                }
+                const supSimpleMatch = s.match(/^([a-zA-Z0-9π ωΩφαβγΔλμθ]+)\^([a-zA-Z0-9])(.*)$/);
+                if (supSimpleMatch) {
+                    return `<m:sSup><m:e>${parseExpr(supSimpleMatch[1])}</m:e><m:sup>${parseExpr(supSimpleMatch[2])}</m:sup></m:sSup>` + parseExpr(supSimpleMatch[3]);
+                }
+                const subMatch = s.match(/^([a-zA-Z0-9π ωΩφαβγΔλμθ]+)_\{([^{}]+)\}(.*)$/);
+                if (subMatch) {
+                    return `<m:sSub><m:e>${parseExpr(subMatch[1])}</m:e><m:sub>${parseExpr(subMatch[2])}</m:sub></m:sSub>` + parseExpr(subMatch[3]);
+                }
+                const subSimpleMatch = s.match(/^([a-zA-Z0-9π ωΩφαβγΔλμθ]+)_([a-zA-Z0-9])(.*)$/);
+                if (subSimpleMatch) {
+                    return `<m:sSub><m:e>${parseExpr(subSimpleMatch[1])}</m:e><m:sub>${parseExpr(subSimpleMatch[2])}</m:sub></m:sSub>` + parseExpr(subSimpleMatch[3]);
+                }
 
-    const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  ${docRelsItems}
-</Relationships>`;
+                // Thay thế lệnh ký hiệu Hy Lạp / hàm lượng giác
+                for (const [cmd, uni] of Object.entries(symbols)) {
+                    if (s.startsWith(cmd)) {
+                        const rest = s.slice(cmd.length);
+                        return `<m:r><m:t>${escapeXml(uni)}</m:t></m:r>` + parseExpr(rest);
+                    }
+                }
 
-    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-            xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
-            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
-  <w:body>
-    ${bodyXml}
-    <w:sectPr>
-      <w:pgSz w:w="11906" w:h="16838"/>
-      <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/>
-    </w:sectPr>
-  </w:body>
-</w:document>`;
+                // Nếu gặp \frac hoặc \sqrt ở giữa chuỗi
+                const nextCmdIdx = s.search(/\\(frac|sqrt)\{/);
+                if (nextCmdIdx > 0) {
+                    return parseExpr(s.slice(0, nextCmdIdx)) + parseExpr(s.slice(nextCmdIdx));
+                }
 
-    zip.file('[Content_Types].xml', contentTypesXml);
-    zip.file('_rels/.rels', rootRelsXml);
-    zip.file('word/styles.xml', stylesXml);
-    zip.file('word/_rels/document.xml.rels', docRelsXml);
-    zip.file('word/document.xml', documentXml);
+                return `<m:r><m:t xml:space="preserve">${escapeXml(s)}</m:t></m:r>`;
+            }
 
-    for (const m of mediaFiles) {
-      zip.file(`word/media/${m.fileName}`, m.base64, { base64: true });
-    }
+            return `<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">${parseExpr(clean)}</m:oMath>`;
+        }
 
-    const blob = await zip.generateAsync({
-      type: 'blob',
-      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    });
+        function buildWordRunsFromText(text, isRedBoldPrefix = false) {
+            const formulaMode = document.getElementById('optFormulaFormat').value;
+            let xml = '';
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Tai_lieu_chuyen_doi_${mathMode === 'omml' ? 'Equation' : 'MathType'}.docx`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+            // Tách văn bản và công thức $...$ hoặc $$...$$
+            const parts = text.split(/(\$\$[\s\S]+?\$\$|\$[^\$]+?\$)/g);
+            parts.forEach((part, idx) => {
+                if (!part) return;
+                if ((part.startsWith('$$') && part.endsWith('$$')) || (part.startsWith('$') && part.endsWith('$'))) {
+                    const tex = part.replace(/^\$\$?|\$\$?$/g, '');
+                    if (formulaMode === 'omml') {
+                        xml += latexToOmmlXml(tex);
+                    } else {
+                        xml += `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="26"/></w:rPr><w:t xml:space="preserve">${escapeXml(part)}</w:t></w:r>`;
+                    }
+                } else {
+                    if (idx === 0 && isRedBoldPrefix) {
+                        const m = part.match(/^(\*?[A-D]\.)(.*)$/);
+                        if (m) {
+                            xml += `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:color w:val="DC2626"/><w:sz w:val="26"/></w:rPr><w:t xml:space="preserve">${escapeXml(m[1])}</w:t></w:r>`;
+                            if (m[2]) {
+                                xml += `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="26"/></w:rPr><w:t xml:space="preserve">${escapeXml(m[2])}</w:t></w:r>`;
+                            }
+                            return;
+                        }
+                    }
+                    xml += `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="26"/></w:rPr><w:t xml:space="preserve">${escapeXml(part)}</w:t></w:r>`;
+                }
+            });
+            return xml;
+        }
 
-    showStatus('Đã xuất file Word (.docx) thành công!', false, false);
-  });
-</script>
+        document.getElementById('downloadDocxBtn').addEventListener('click', async () => {
+            const raw = document.getElementById('rawContentEditor').value.trim();
+            if (!raw) {
+                showToast('Chưa có nội dung để xuất tệp Word (.docx)!', 'warning');
+                return;
+            }
+
+            setProcessingStatus(true, 'Đang đóng gói tệp Word (.docx) chuẩn OpenXML...');
+            try {
+                const zip = new JSZip();
+                const figMap = getFigureMapById();
+                const isExamRed = document.getElementById('optTemplateStyle').value === 'exam_red';
+
+                const mediaEntries = [];
+                let relIdCounter = 10;
+
+                const registerImageForDocx = async (dataUrl) => {
+                    return new Promise((resolve) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const rId = `rId${relIdCounter++}`;
+                            const fileName = `image_${rId}.png`;
+                            const base64Data = dataUrl.split(',')[1];
+                            mediaEntries.push({ rId, fileName, base64Data });
+
+                            const maxWidthPx = 480;
+                            const scale = img.width > maxWidthPx ? (maxWidthPx / img.width) : 1;
+                            const cx = Math.round(img.width * scale * 9525);
+                            const cy = Math.round(img.height * scale * 9525);
+                            resolve({ rId, cx, cy });
+                        };
+                        img.src = dataUrl;
+                    });
+                };
+
+                let bodyXml = '';
+                const chunks = raw.split(/(<table[\s\S]*?<\/table>)/gi);
+
+                for (const chunk of chunks) {
+                    if (/^<table/i.test(chunk.trim())) {
+                        // Phân tích HTML table (bao gồm colspan / rowspan) sang <w:tbl>
+                        const tempDiv = document.createElement('div');
+                        tempDiv.innerHTML = chunk.trim();
+                        const tableEl = tempDiv.querySelector('table');
+                        if (tableEl) {
+                            bodyXml += `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>
+                                <w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+                                <w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+                                <w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+                                <w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+                                <w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+                                <w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+                            </w:tblBorders></w:tblPr>`;
+
+                            const rows = tableEl.querySelectorAll('tr');
+                            for (const tr of rows) {
+                                bodyXml += `<w:tr>`;
+                                const cells = tr.querySelectorAll('td, th');
+                                for (const td of cells) {
+                                    const colspan = parseInt(td.getAttribute('colspan') || '1', 10);
+                                    const rowspan = parseInt(td.getAttribute('rowspan') || '1', 10);
+                                    let tcPr = `<w:tcPr>`;
+                                    if (colspan > 1) tcPr += `<w:gridSpan w:val="${colspan}"/>`;
+                                    if (rowspan > 1) tcPr += `<w:vMerge w:val="restart"/>`;
+                                    tcPr += `</w:tcPr>`;
+                                    const cellRuns = buildWordRunsFromText(td.textContent.trim(), false);
+                                    bodyXml += `<w:tc>${tcPr}<w:p>${cellRuns}</w:p></w:tc>`;
+                                }
+                                bodyXml += `</w:tr>`;
+                            }
+                            bodyXml += `</w:tbl><w:p/>`;
+                        }
+                    } else {
+                        const lines = chunk.split(/\r?\n/);
+                        for (const line of lines) {
+                            const trimmed = line.trim();
+                            if (!trimmed) continue;
+
+                            const figMatch = trimmed.match(/^\[\[FIG:([a-zA-Z0-9_-]+)\]\]$/);
+                            if (figMatch && figMap[figMatch[1]]) {
+                                const { rId, cx, cy } = await registerImageForDocx(figMap[figMatch[1]]);
+                                bodyXml += `
+                                    <w:p>
+                                        <w:pPr><w:jc w:val="center"/></w:pPr>
+                                        <w:r>
+                                            <w:drawing>
+                                                <wp:inline distT="0" distB="0" distL="0" distR="0">
+                                                    <wp:extent cx="${cx}" cy="${cy}"/>
+                                                    <wp:docPr id="${relIdCounter}" name="Picture ${relIdCounter}"/>
+                                                    <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                                                        <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                                                            <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                                                                <pic:nvPicPr><pic:cNvPr id="0" name="img.png"/><pic:cNvPicPr/></pic:nvPicPr>
+                                                                <pic:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+                                                                <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+                                                            </pic:pic>
+                                                        </a:graphicData>
+                                                    </a:graphic>
+                                                </wp:inline>
+                                            </w:drawing>
+                                        </w:r>
+                                    </w:p>`;
+                            } else {
+                                const cleanedLine = trimmed.replace(/\[\[FIG:[a-zA-Z0-9_-]+\]\]/g, '');
+                                const runsXml = buildWordRunsFromText(cleanedLine, isExamRed);
+                                bodyXml += `<w:p><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr>${runsXml}</w:p>`;
+                            }
+                        }
+                    }
+                }
+
+                // Đóng gói các file XML chuẩn của một gói .docx
+                zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                        <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+                        <Default Extension="xml" ContentType="application/xml"/>
+                        <Default Extension="png" ContentType="image/png"/>
+                        <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+                    </Types>`);
+
+                zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+                    </Relationships>`);
+
+                let docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`;
+                mediaEntries.forEach(m => {
+                    docRelsXml += `<Relationship Id="${m.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.fileName}"/>`;
+                    zip.file(`word/media/${m.fileName}`, m.base64Data, { base64: true });
+                });
+                docRelsXml += `</Relationships>`;
+                zip.file('word/_rels/document.xml.rels', docRelsXml);
+
+                zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                                xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                                xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">
+                        <w:body>
+                            ${bodyXml}
+                            <w:sectPr>
+                                <w:pgSz w:w="11906" w:h="16838"/>
+                                <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/>
+                            </w:sectPr>
+                        </w:body>
+                    </w:document>`);
+
+                const blob = await zip.generateAsync({ type: 'blob' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `PDF_Word_Pro_${new Date().toISOString().slice(0, 10)}.docx`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                setProcessingStatus(false);
+                showToast('Đã xuất tệp Word (.docx) chuẩn OpenXML thành công!', 'success');
+            } catch (err) {
+                console.error(err);
+                setProcessingStatus(false);
+                showToast('Có lỗi khi tạo tệp .docx. Vui lòng thử lại.', 'error');
+            }
+        });
+
+        // =====================================================================
+        // 8. NẠP ĐỀ MẪU DÙNG THỬ NGAY KHÔNG CẦN API KEY
+        // =====================================================================
+        document.getElementById('loadDemoSampleBtn').addEventListener('click', async () => {
+            // Tạo ảnh trang đề mẫu trên Canvas
+            const demoCanvas = document.createElement('canvas');
+            demoCanvas.width = 760;
+            demoCanvas.height = 560;
+            const ctx = demoCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, demoCanvas.width, demoCanvas.height);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 18px Times New Roman, serif';
+            ctx.fillText('ĐỀ KHẢO SÁT VẬT LÍ 12 - DAO ĐỘNG CƠ (MẪU)', 150, 42);
+
+            ctx.font = '16px Times New Roman, serif';
+            ctx.fillText('Câu 1. Một chất điểm dao động điều hòa có đồ thị li độ - thời gian như hình bên:', 40, 85);
+            ctx.fillText('A. v_max = 20π cm/s.', 40, 320);
+            ctx.fillText('B. v_max = 10π cm/s.', 280, 320);
+            ctx.fillText('C. v_max = 5π cm/s.', 40, 350);
+            ctx.fillText('D. v_max = 40π cm/s.', 280, 350);
+
+            // Vẽ đồ thị minh họa
+            const ox = 120, oy = 200;
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(ox, 115, 360, 170);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + 380, oy); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(ox, 290); ctx.lineTo(ox, 105); ctx.stroke();
+            ctx.fillText('x (cm)', ox + 8, 115);
+            ctx.fillText('t (s)', ox + 365, oy - 8);
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let px = 0; px <= 360; px++) {
+                const y = oy - 65 * Math.cos((px / 180) * Math.PI);
+                if (px === 0) ctx.moveTo(ox + px, y);
+                else ctx.lineTo(ox + px, y);
+            }
+            ctx.stroke();
+
+            // Vẽ bảng gộp ô mẫu
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(40, 385, 660, 120);
+            ctx.beginPath(); ctx.moveTo(40, 425); ctx.lineTo(700, 425); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(240, 465); ctx.lineTo(700, 465); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(240, 385); ctx.lineTo(240, 505); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(470, 425); ctx.lineTo(470, 505); ctx.stroke();
+            ctx.fillText('Đại lượng', 95, 450);
+            ctx.fillText('Kết quả đo thực nghiệm (Bảng gộp ô)', 340, 410);
+            ctx.fillText('Biên độ A = 10 cm', 280, 450);
+            ctx.fillText('Chu kì T = 1,0 s', 515, 450);
+            ctx.fillText('Tần số góc ω = 2π rad/s', 270, 490);
+            ctx.fillText('Vận tốc cực đại 20π cm/s', 500, 490);
+
+            const demoImg = new Image();
+            demoImg.onload = async () => {
+                appState.pdfDoc = null;
+                appState.imageSource = demoImg;
+                appState.totalPages = 1;
+                appState.currentPage = 1;
+                appState.selectedPagesSet = new Set([1]);
+                appState.cropsByPage = {
+                    1: [{
+                        id: 'fig_1',
+                        page: 1,
+                        x: 95,
+                        y: 100,
+                        w: 410,
+                        h: 195,
+                        dataUrl: ''
+                    }]
+                };
+                appState.figureCounter = 1;
+                appState.activeCropId = 'fig_1';
+
+                await renderCurrentSourcePage();
+                appState.cropsByPage[1][0].dataUrl = extractCroppedDataUrl(95, 100, 410, 195);
+                redrawCropOverlays();
+                refreshFiguresGallery();
+
+                appState.pageOutputs[1] = [
+                    'Câu 1. Một chất điểm dao động điều hòa có đồ thị li độ - thời gian như hình bên:',
+                    '[[FIG:fig_1]]',
+                    'A. $v_{\\max} = 20\\pi\\text{ cm/s}$.',
+                    'B. $v_{\\max} = 10\\pi\\text{ cm/s}$.',
+                    'C. $v_{\\max} = 5\\pi\\text{ cm/s}$.',
+                    'D. $v_{\\max} = 40\\pi\\text{ cm/s}$.',
+                    '<table><tr><th rowspan="2">Đại lượng</th><th colspan="2">Kết quả đo thực nghiệm (Bảng gộp ô)</th></tr><tr><td>Biên độ $A = 10\\text{ cm}$</td><td>Chu kì $T = 1,0\\text{ s}$</td></tr><tr><td>Giá trị suy ra</td><td>Tần số góc $\\omega = 2\\pi\\text{ rad/s}$</td><td>Tốc độ cực đại $v_{\\max} = 20\\pi\\text{ cm/s}$</td></tr></table>'
+                ].join('\n');
+
+                syncMergedOutputsToEditor();
+                showToast('Đã nạp đề mẫu kèm khung cắt [[FIG:fig_1]], bảng gộp ô và công thức Equation!', 'success');
+            };
+            demoImg.src = demoCanvas.toDataURL('image/png');
+        });
+    </script>
 </body>
 </html>
+
+
