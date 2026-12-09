@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
@@ -96,18 +96,20 @@
     <!-- Settings Bar -->
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <!-- API Key -->
-      <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5">
-        <span class="text-slate-400 mr-1.5 font-medium">API Key:</span>
-        <input id="apiKeyInput" type="password" placeholder="Tự động hoặc dán AIzaSy..."
-          class="bg-transparent text-white focus:outline-none w-36 sm:w-44 placeholder-slate-500" />
+      <div id="apiKeyBox" class="flex items-center bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 transition">
+        <span class="text-slate-300 mr-1.5 font-medium">API Key:</span>
+        <input id="apiKeyInput" type="password" placeholder="Dán mã AIzaSy... vào đây"
+          class="bg-transparent text-white focus:outline-none w-36 sm:w-44 placeholder-slate-400" />
         <button id="toggleKeyBtn" type="button" class="text-slate-400 hover:text-white ml-1 p-0.5" title="Hiện/Ẩn Key">👁️</button>
-        <button id="helpKeyBtn" type="button" class="ml-2 text-blue-400 hover:text-blue-300 underline" title="Hướng dẫn lấy Key">Hướng dẫn</button>
+        <button id="testKeyBtn" type="button" class="ml-2 bg-slate-700 hover:bg-slate-600 text-emerald-300 px-2 py-0.5 rounded font-medium" title="Kiểm tra API Key">Kiểm tra</button>
+        <button id="helpKeyBtn" type="button" class="ml-2 text-blue-400 hover:text-blue-300 underline" title="Hướng dẫn lấy Key miễn phí">Lấy Key?</button>
       </div>
 
       <!-- Model Select -->
       <select id="modelSelect" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 focus:outline-none">
-        <option value="gemini-3-flash-preview" selected>Gemini 3 Flash (Chuẩn &amp; Nhanh)</option>
+        <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Miễn phí, Nhanh)</option>
         <option value="gemini-2.5-pro">Gemini 2.5 Pro (Bảng phức tạp)</option>
+        <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
       </select>
 
       <!-- Formula Export Mode -->
@@ -294,8 +296,10 @@
   };
 
   // --- DOM ELEMENTS ---
+  const apiKeyBox = document.getElementById('apiKeyBox');
   const apiKeyInput = document.getElementById('apiKeyInput');
   const toggleKeyBtn = document.getElementById('toggleKeyBtn');
+  const testKeyBtn = document.getElementById('testKeyBtn');
   const helpKeyBtn = document.getElementById('helpKeyBtn');
   const helpModal = document.getElementById('helpModal');
   const closeModalBtn = document.getElementById('closeModalBtn');
@@ -341,15 +345,61 @@
   const copyAllTextBtn = document.getElementById('copyAllTextBtn');
 
   // --- INITIALIZATION ---
+  const DEFAULT_API_KEY = '';
   const savedKey = localStorage.getItem('gemini_ocr_api_key');
-  if (savedKey) apiKeyInput.value = savedKey;
+  apiKeyInput.value = (savedKey && savedKey.trim()) ? savedKey.trim() : DEFAULT_API_KEY;
 
   apiKeyInput.addEventListener('input', () => {
     localStorage.setItem('gemini_ocr_api_key', apiKeyInput.value.trim());
+    apiKeyBox.classList.remove('border-red-500', 'ring-2', 'ring-red-400');
   });
 
   toggleKeyBtn.addEventListener('click', () => {
     apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+  });
+
+  testKeyBtn.addEventListener('click', async () => {
+    const key = apiKeyInput.value.trim();
+    if (!key) {
+      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-400');
+      apiKeyInput.focus();
+      showStatus('Bạn chưa nhập API Key! Hãy bấm "Lấy Key?" để tạo mã miễn phí tại Google AI Studio.', false, true);
+      return;
+    }
+    try {
+      showStatus('Đang kiểm tra kết nối thực tế với Gemini API...', true, false);
+      const testPayload = {
+        contents: [{ parts: [{ text: 'OK' }] }],
+        generationConfig: { maxOutputTokens: 5 }
+      };
+      // Test 1: Standard AI Studio endpoint with x-goog-api-key header (required for AQ. keys)
+      let res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key
+        },
+        body: JSON.stringify(testPayload)
+      });
+      // Test 2: Vertex AI Express endpoint fallback for AQ. keys
+      if (!res.ok && (res.status === 401 || res.status === 403)) {
+        res = await fetch(`https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(testPayload)
+        });
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error?.message || `HTTP ${res.status}`);
+      }
+      apiKeyBox.classList.remove('border-red-500', 'ring-2', 'ring-red-400');
+      apiKeyBox.classList.add('border-emerald-500');
+      showStatus('API Key hoạt động tốt! Bạn có thể bấm "Chuyển trang hiện tại" hoặc "Chuyển toàn bộ PDF".', false, false);
+    } catch (err) {
+      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-400');
+      showStatus(`Key bị từ chối (${err.message}). Hãy kiểm tra Project trên aistudio.google.com/apikey hoặc đổi Key Gmail khác.`, false, true);
+    }
   });
 
   helpKeyBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
@@ -710,8 +760,14 @@
 
   // --- GEMINI VISION API CALL ---
   async function processCurrentPageWithGemini(pageNum) {
-    const apiKey = apiKeyInput.value.trim() || "";
-    const model = modelSelect.value;
+    const apiKey = apiKeyInput.value.trim() || DEFAULT_API_KEY;
+    if (!apiKey) {
+      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-400');
+      apiKeyInput.focus();
+      helpModal.classList.remove('hidden');
+      throw new Error('Bạn chưa nhập Gemini API Key! Vui lòng dán mã vào ô API Key ở góc trên bên trái.');
+    }
+    let model = modelSelect.value;
     const fidelityMode = fidelityModeSelect.value;
     const base64Image = sourceCanvas.toDataURL('image/jpeg', 0.94).split(',')[1];
 
@@ -804,16 +860,42 @@ QUY TẮC BẮT BUỘC:
       }
     };
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const response = await fetchWithRetry(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(requestBody)
+    // Build endpoint candidates supporting both AI Studio (x-goog-api-key header) and Vertex AI Express (AQ. keys)
+    const endpoints = [
+      {
+        url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }
+      }
+    ];
+    if (model !== 'gemini-2.5-flash') {
+      endpoints.push({
+        url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }
+      });
+    }
+    endpoints.push({
+      url: `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      headers: { 'Content-Type': 'application/json' }
     });
+
+    let response = null;
+    for (const ep of endpoints) {
+      response = await fetchWithRetry(ep.url, {
+        method: 'POST',
+        headers: ep.headers,
+        body: JSON.stringify(requestBody)
+      });
+      if (response.ok) break;
+      if (response.status !== 401 && response.status !== 403 && response.status !== 404) break;
+    }
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
-      throw new Error(errData.error?.message || `Lỗi kết nối API (HTTP ${response.status}). Kiểm tra lại API Key.`);
+      const rawMsg = errData.error?.message || `HTTP ${response.status}`;
+      if (rawMsg.toLowerCase().includes('permission denied') || response.status === 403) {
+        throw new Error(`Google từ chối quyền dịch vụ (${rawMsg}). Nguyên nhân: Project chứa mã AQ này trên Google AI Studio đang bị khóa Free-tier hoặc tài khoản chưa xác minh độ tuổi (myaccount.google.com). Hãy vào aistudio.google.com/apikey tạo Key trên Project mới hoặc dùng Gmail khác.`);
+      }
+      throw new Error(`Lỗi kết nối API: ${rawMsg}`);
     }
 
     const result = await response.json();
