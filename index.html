@@ -443,7 +443,23 @@
       });
 
       if (response.ok) {
-        return await response.json();
+        const data = await response.json();
+        const candidate = data.candidates?.[0];
+        const text = candidate?.content?.parts?.map(p => p.text || '').join('').trim();
+
+        if (text) {
+          return data;
+        }
+
+        // Handle empty text (e.g., MAX_TOKENS / SAFETY / RECITATION / transient empty response)
+        const finishReason = candidate?.finishReason || data.promptFeedback?.blockReason || 'EMPTY_RESPONSE';
+        if (attempt < maxRetries) {
+          const waitMs = backoffDelays[attempt];
+          showStatus(`Trang phức tạp (${finishReason}), đang tự động phân tích lại (lần ${attempt + 1}/${maxRetries})...`, true, false);
+          await sleep(waitMs);
+          continue;
+        }
+        throw new Error(`API trả về rỗng (${finishReason}). Hãy thử chọn model "Gemini 2.5 Pro" hoặc giảm độ phân giải trang.`);
       }
 
       const errData = await response.json().catch(() => ({}));
@@ -1009,8 +1025,16 @@ QUY TẮC BẮT BUỘC:
           { inline_data: { mime_type: 'image/jpeg', data: base64Image } }
         ]
       }],
+      safetySettings: [
+        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+        { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+      ],
       generationConfig: {
         temperature: 0.1,
+        maxOutputTokens: 65536,
+        thinkingConfig: { thinkingBudget: 0 },
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
@@ -1058,10 +1082,17 @@ QUY TẮC BẮT BUỘC:
     };
 
     const result = await callGeminiEndpoint(model, apiKey, requestBody);
-    const rawJsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+    const rawJsonText = result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
     if (!rawJsonText) throw new Error('API không trả về dữ liệu.');
 
-    const parsed = JSON.parse(rawJsonText);
+    let parsed;
+    try {
+      parsed = JSON.parse(rawJsonText);
+    } catch (jsonErr) {
+      // Clean possible markdown code fences around JSON if returned
+      const cleanedJson = rawJsonText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      parsed = JSON.parse(cleanedJson);
+    }
     const mdLines = [];
     const pageFigures = {};
 
