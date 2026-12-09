@@ -113,9 +113,9 @@
 
       <!-- Model Selection -->
       <select id="modelSelect" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 focus:outline-none">
-        <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (Chuẩn &amp; Nhanh)</option>
-        <option value="gemini-2.5-pro">Gemini 2.5 Pro (Đề khó, bảng dày)</option>
-        <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
+        <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (Mới nhất, Chuẩn &amp; Nhanh)</option>
+        <option value="gemini-3.8-pro">Gemini 3.8 Pro (Đề khó, bảng dày)</option>
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
       </select>
 
       <!-- Formula Export Mode -->
@@ -410,8 +410,17 @@
   okModalBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
   closeStatusBtn.addEventListener('click', () => statusBar.classList.add('hidden'));
 
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
   function showStatus(msg, spinning = true, isError = false) {
-    statusBar.classList.remove('hidden', 'bg-blue-50', 'border-blue-200', 'text-blue-800', 'bg-red-50', 'border-red-200', 'text-red-800', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+    statusBar.classList.remove(
+      'hidden',
+      'bg-blue-50', 'border-blue-200', 'text-blue-800',
+      'bg-red-50', 'border-red-200', 'text-red-800',
+      'bg-emerald-50', 'border-emerald-200', 'text-emerald-800'
+    );
     if (isError) {
       statusBar.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
     } else if (!spinning) {
@@ -423,64 +432,74 @@
     statusSpinner.style.display = spinning ? 'inline-block' : 'none';
   }
 
-  function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-  // Unified Gemini API Caller with Exponential Backoff & Automatic Runtime Key Fallback
+  // Unified Gemini API Caller with Exponential Backoff & Automatic Model Fallback
   async function callGeminiEndpoint(model, apiKey, requestBody) {
-    const effectiveModel = apiKey ? model : 'gemini-3-flash-preview';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${effectiveModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const candidateModels = apiKey
+      ? Array.from(new Set([model, 'gemini-3.8-flash', 'gemini-2.5-flash']))
+      : ['gemini-3-flash-preview'];
 
     const maxRetries = 4;
     const backoffDelays = [1500, 3500, 7000, 14000];
+    let lastError = null;
 
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody)
-      });
+    for (const activeModel of candidateModels) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      if (response.ok) {
-        const data = await response.json();
-        const candidate = data.candidates?.[0];
-        const text = candidate?.content?.parts?.map(p => p.text || '').join('').trim();
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody)
+        });
 
-        if (text) {
-          return data;
+        if (response.ok) {
+          const data = await response.json();
+          const candidate = data.candidates?.[0];
+          const text = candidate?.content?.parts?.map(p => p.text || '').join('').trim();
+
+          if (text) {
+            return data;
+          }
+
+          const finishReason = candidate?.finishReason || data.promptFeedback?.blockReason || 'EMPTY_RESPONSE';
+          if (attempt < maxRetries) {
+            const waitMs = backoffDelays[attempt];
+            showStatus(`Trang phức tạp (${finishReason}), đang tự động phân tích lại (lần ${attempt + 1}/${maxRetries})...`, true, false);
+            await sleep(waitMs);
+            continue;
+          }
+          lastError = new Error(`API trả về rỗng (${finishReason}). Hãy thử giảm độ phân giải trang hoặc kiểm tra lại.`);
+          break;
         }
 
-        // Handle empty text (e.g., MAX_TOKENS / SAFETY / RECITATION / transient empty response)
-        const finishReason = candidate?.finishReason || data.promptFeedback?.blockReason || 'EMPTY_RESPONSE';
-        if (attempt < maxRetries) {
+        const errData = await response.json().catch(() => ({}));
+        const rawMsg = errData.error?.message || `HTTP ${response.status}`;
+
+        // Auto-fallback to next model if selected model is deprecated/unavailable
+        if (rawMsg.toLowerCase().includes('no longer available') || response.status === 404) {
+          lastError = new Error(rawMsg);
+          break;
+        }
+
+        // Retry gracefully on rate-limit (429) or temporary overload (503)
+        if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {
           const waitMs = backoffDelays[attempt];
-          showStatus(`Trang phức tạp (${finishReason}), đang tự động phân tích lại (lần ${attempt + 1}/${maxRetries})...`, true, false);
+          showStatus(`Hệ thống đang bận / giới hạn tốc độ, tự động thử lại sau ${Math.round(waitMs / 1000)} giây (lần ${attempt + 1}/${maxRetries})...`, true, false);
           await sleep(waitMs);
           continue;
         }
-        throw new Error(`API trả về rỗng (${finishReason}). Hãy thử chọn model "Gemini 2.5 Pro" hoặc giảm độ phân giải trang.`);
-      }
 
-      const errData = await response.json().catch(() => ({}));
-      const rawMsg = errData.error?.message || `HTTP ${response.status}`;
-
-      // Retry gracefully on rate-limit (429) or temporary overload (503)
-      if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {
-        const waitMs = backoffDelays[attempt];
-        showStatus(`Hệ thống đang bận / giới hạn tốc độ, tự động thử lại sau ${Math.round(waitMs / 1000)} giây (lần ${attempt + 1}/${maxRetries})...`, true, false);
-        await sleep(waitMs);
-        continue;
+        if (response.status === 403 || rawMsg.toLowerCase().includes('permission denied')) {
+          throw new Error('API Key bị từ chối quyền (403). Hãy kiểm tra lại mã Key hoặc tạo Key mới tại aistudio.google.com/apikey.');
+        }
+        if (response.status === 400 && rawMsg.toLowerCase().includes('api key')) {
+          throw new Error('API Key không hợp lệ. Vui lòng dán đúng mã từ Google AI Studio.');
+        }
+        throw new Error(rawMsg);
       }
-
-      if (response.status === 403 || rawMsg.toLowerCase().includes('permission denied')) {
-        throw new Error('API Key bị từ chối quyền (403). Hãy kiểm tra lại mã Key hoặc tạo Key mới tại aistudio.google.com/apikey.');
-      }
-      if (response.status === 400 && rawMsg.toLowerCase().includes('api key')) {
-        throw new Error('API Key không hợp lệ. Vui lòng dán đúng mã từ Google AI Studio.');
-      }
-      throw new Error(rawMsg);
     }
+
+    throw lastError || new Error('Không thể kết nối tới model Gemini.');
   }
 
   testKeyBtn.addEventListener('click', async () => {
