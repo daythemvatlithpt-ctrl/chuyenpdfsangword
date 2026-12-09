@@ -118,6 +118,18 @@
         <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
       </select>
 
+      <!-- Figure Crop Mode -->
+      <select id="cropModeSelect" class="bg-slate-800 border border-slate-700 text-cyan-300 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none" title="Cách xử lí hình vẽ & đồ thị">
+        <option value="manual_plus_ai" selected>Hình vẽ: Ưu tiên khung cắt tay + AI</option>
+        <option value="manual_only">Hình vẽ: Chỉ dùng khung tôi cắt tay</option>
+      </select>
+
+      <!-- Exam Formatting Preset -->
+      <select id="examPresetSelect" class="bg-slate-800 border border-slate-700 text-pink-300 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none" title="Định dạng chuẩn đề thi Việt Nam">
+        <option value="standard" selected>Mẫu: Đề thi chuẩn (Đỏ A. B. C. D.)</option>
+        <option value="plain">Mẫu: Văn bản thường (Đen 100%)</option>
+      </select>
+
       <!-- Formula Export Mode -->
       <select id="mathModeSelect" class="bg-slate-800 border border-slate-700 text-amber-300 font-medium rounded-lg px-2.5 py-1.5 focus:outline-none">
         <option value="omml" selected>Công thức: Word Equation (OMML)</option>
@@ -139,14 +151,15 @@
         <span>📂 Chọn PDF / Ảnh</span>
         <input id="fileInput" type="file" accept=".pdf,image/*" class="hidden" />
       </label>
-      <span class="text-xs text-slate-500 hidden xl:inline">(Hoặc kéo thả file / bấm <b>Ctrl + V</b> dán ảnh)</span>
+      <span class="text-xs text-slate-500 hidden xl:inline">(Lật trang ◀ ▶ để khoanh hình, hoặc bấm nút <b>🔍 OCR vùng chọn</b>)</span>
 
       <!-- PDF Page Navigation -->
       <div id="pageNav" class="hidden items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 text-xs">
-        <button id="prevPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40">◀</button>
+        <button id="prevPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40" title="Trang trước (hoặc phím mũi tên trái)">◀</button>
         <span id="pageIndicator" class="font-semibold px-1">Trang 1 / 1</span>
-        <button id="nextPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40">▶</button>
-        <label class="ml-1.5 pl-2 border-l border-slate-300 flex items-center gap-1 cursor-pointer select-none text-slate-700 font-medium">
+        <button id="nextPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40" title="Trang sau (hoặc phím mũi tên phải)">▶</button>
+        <span id="pageCropBadge" class="hidden bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-1.5 py-0.5 rounded" title="Số hình đã đánh dấu cắt trên trang này">✂️ 0 hình</span>
+        <label class="ml-1 pl-2 border-l border-slate-300 flex items-center gap-1 cursor-pointer select-none text-slate-700 font-medium">
           <input id="pickCurrentPageChk" type="checkbox" class="rounded text-blue-600" />
           <span>Chọn trang này</span>
         </label>
@@ -214,11 +227,18 @@
     
     <!-- LEFT PANE: SOURCE DOCUMENT & INTERACTIVE FIGURE CROPPER -->
     <section class="flex flex-col border-r border-slate-300 bg-slate-200 overflow-hidden">
-      <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 flex items-center justify-between text-xs shrink-0">
-        <span class="font-bold text-slate-700">1. TÀI LIỆU GỐC &amp; KHUNG CẮT ĐỒ THỊ / HÌNH VẼ</span>
-        <div class="flex items-center gap-2">
-          <span class="text-slate-500">Kéo chuột trên ảnh để cắt thêm hình</span>
-          <button id="clearBoxesBtn" type="button" class="text-red-600 hover:underline hidden font-medium">Xóa vùng cắt</button>
+      <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 flex flex-wrap items-center justify-between gap-1 text-xs shrink-0">
+        <span class="font-bold text-slate-700">1. TÀI LIỆU GỐC &amp; KHUNG CẮT</span>
+        <div class="flex items-center gap-1.5">
+          <div class="inline-flex rounded-md shadow-sm bg-white border border-slate-300 p-0.5">
+            <button id="toolCropFigBtn" type="button" class="px-2 py-0.5 rounded font-semibold bg-sky-600 text-white" title="Kéo chuột để khoanh vùng cắt hình/đồ thị">✂️ Cắt hình</button>
+            <button id="toolOcrRegionBtn" type="button" class="px-2 py-0.5 rounded font-medium text-slate-700 hover:bg-slate-100" title="Kéo chuột khoanh 1 câu hỏi/bảng bất kỳ để bóc tách ngay lập tức">🔍 OCR vùng chọn</button>
+          </div>
+          <label class="flex items-center gap-1 text-slate-600 cursor-pointer select-none" title="Tự động gọt bỏ khoảng trắng dư xung quanh hình cắt">
+            <input id="autoTrimChk" type="checkbox" checked class="rounded text-sky-600" />
+            <span>Gọt viền trắng</span>
+          </label>
+          <button id="clearBoxesBtn" type="button" class="text-red-600 hover:underline hidden font-medium ml-1">Xóa khung</button>
         </div>
       </div>
 
@@ -342,8 +362,27 @@
   const okModalBtn = document.getElementById('okModalBtn');
 
   const modelSelect = document.getElementById('modelSelect');
+  const cropModeSelect = document.getElementById('cropModeSelect');
+  const examPresetSelect = document.getElementById('examPresetSelect');
   const mathModeSelect = document.getElementById('mathModeSelect');
   const fidelityModeSelect = document.getElementById('fidelityModeSelect');
+
+  const toolCropFigBtn = document.getElementById('toolCropFigBtn');
+  const toolOcrRegionBtn = document.getElementById('toolOcrRegionBtn');
+  const autoTrimChk = document.getElementById('autoTrimChk');
+  let activeLeftTool = 'crop_fig'; // 'crop_fig' | 'ocr_region'
+
+  toolCropFigBtn.addEventListener('click', () => {
+    activeLeftTool = 'crop_fig';
+    toolCropFigBtn.className = 'px-2 py-0.5 rounded font-semibold bg-sky-600 text-white';
+    toolOcrRegionBtn.className = 'px-2 py-0.5 rounded font-medium text-slate-700 hover:bg-slate-100';
+  });
+
+  toolOcrRegionBtn.addEventListener('click', () => {
+    activeLeftTool = 'ocr_region';
+    toolOcrRegionBtn.className = 'px-2 py-0.5 rounded font-semibold bg-amber-600 text-white';
+    toolCropFigBtn.className = 'px-2 py-0.5 rounded font-medium text-slate-700 hover:bg-slate-100';
+  });
 
   const fileInput = document.getElementById('fileInput');
   const fileInputEmpty = document.getElementById('fileInputEmpty');
@@ -357,6 +396,7 @@
   const prevPageBtn = document.getElementById('prevPageBtn');
   const nextPageBtn = document.getElementById('nextPageBtn');
   const pageIndicator = document.getElementById('pageIndicator');
+  const pageCropBadge = document.getElementById('pageCropBadge');
   const pickCurrentPageChk = document.getElementById('pickCurrentPageChk');
 
   const rangeSelectorBox = document.getElementById('rangeSelectorBox');
@@ -661,6 +701,7 @@
     nextPageBtn.disabled = pageNum >= state.totalPages;
     pickCurrentPageChk.checked = state.selectedPages.has(pageNum);
 
+    // Restore boxes if already processed or pre-cropped on this page
     const savedPage = state.pagesData[pageNum];
     state.manualBoxes = savedPage ? Object.values(savedPage.figures) : [];
     redrawOverlay();
@@ -675,6 +716,19 @@
 
   nextPageBtn.addEventListener('click', () => {
     if (state.currentPage < state.totalPages) {
+      state.currentPage++;
+      renderPdfPage(state.currentPage);
+    }
+  });
+
+  // Keyboard shortcuts Left/Right arrows to browse pages quickly while pre-cropping figures
+  window.addEventListener('keydown', e => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (!state.pdfDoc) return;
+    if (e.key === 'ArrowLeft' && state.currentPage > 1) {
+      state.currentPage--;
+      renderPdfPage(state.currentPage);
+    } else if (e.key === 'ArrowRight' && state.currentPage < state.totalPages) {
       state.currentPage++;
       renderPdfPage(state.currentPage);
     }
@@ -811,7 +865,7 @@
   function endCrop() {
     if (!state.isDrawing) return;
     state.isDrawing = false;
-    if (state.currentRect && state.currentRect.w > 25 && state.currentRect.h > 25) {
+    if (state.currentRect && state.currentRect.w > 20 && state.currentRect.h > 20) {
       const r = state.currentRect;
       const box1000 = [
         Math.round((r.y / sourceCanvas.height) * 1000),
@@ -819,9 +873,20 @@
         Math.round(((r.y + r.h) / sourceCanvas.height) * 1000),
         Math.round(((r.x + r.w) / sourceCanvas.width) * 1000)
       ];
+
+      if (activeLeftTool === 'ocr_region') {
+        // Snip-to-OCR mode (like desktop PDF2DOCX region grabber)
+        const regionDataUrl = cropFromSourceCanvas(box1000, 6, false);
+        state.currentRect = null;
+        redrawOverlay();
+        ocrCustomRegionDataUrl(regionDataUrl);
+        return;
+      }
+
       const figId = `fig_p${state.currentPage}_${state.figCounter++}`;
-      const dataUrl = cropFromSourceCanvas(box1000, 0);
-      const figObj = { id: figId, box: box1000, caption: `Hình ${figId}`, dataUrl, page: state.currentPage };
+      const doTrim = autoTrimChk ? autoTrimChk.checked : true;
+      const dataUrl = cropFromSourceCanvas(box1000, 4, doTrim);
+      const figObj = { id: figId, box: box1000, caption: `Hình ${figId}`, dataUrl, page: state.currentPage, isManual: true };
 
       if (!state.pagesData[state.currentPage]) {
         state.pagesData[state.currentPage] = { markup: '', figures: {} };
@@ -829,82 +894,113 @@
       state.pagesData[state.currentPage].figures[figId] = figObj;
       state.manualBoxes.push(figObj);
 
+      // If page was already converted, append placeholder; otherwise keep it pre-marked for AI placement
       if (state.pagesData[state.currentPage].markup) {
         state.pagesData[state.currentPage].markup += `\n\n[[FIG:${figId}]]`;
         renderAllPagesPreview();
+        exportDocxBtn.disabled = false;
       }
-      exportDocxBtn.disabled = false;
       updateFiguresGallery();
-      showStatus(`Đã cắt thêm vùng hình [${figId}]. Bạn có thể chèn [[FIG:${figId}]] vào vị trí bất kỳ.`, false, false);
+      const totalOnPage = state.manualBoxes.length;
+      showStatus(`Đã đánh dấu vùng cắt [${figId}] trên Trang ${state.currentPage} (tổng ${totalOnPage} hình). Khi bấm Chuyển, AI sẽ đặt hình này đúng vị trí!`, false, false);
     }
     state.currentRect = null;
     redrawOverlay();
   }
+  function cropFromSourceCanvas(box1000, paddingPx = 8, autoTrim = false) {
+    const [ymin, xmin, ymax, xmax] = box1000;
+    const x = Math.max(0, Math.floor((xmin / 1000) * sourceCanvas.width) - paddingPx);
+    const y = Math.max(0, Math.floor((ymin / 1000) * sourceCanvas.height) - paddingPx);
+    const right = Math.min(sourceCanvas.width, Math.ceil((xmax / 1000) * sourceCanvas.width) + paddingPx);
+    const bottom = Math.min(sourceCanvas.height, Math.ceil((ymax / 1000) * sourceCanvas.height) + paddingPx);
+    const w = Math.max(10, right - x);
+    const h = Math.max(10, bottom - y);
 
-  overlayCanvas.addEventListener('mousedown', e => beginCrop(e.clientX, e.clientY));
-  overlayCanvas.addEventListener('mousemove', e => moveCrop(e.clientX, e.clientY));
-  overlayCanvas.addEventListener('mouseup', endCrop);
+    const temp = document.createElement('canvas');
+    temp.width = w;
+    temp.height = h;
+    const tctx = temp.getContext('2d');
+    tctx.fillStyle = '#ffffff';
+    tctx.fillRect(0, 0, w, h);
+    tctx.drawImage(sourceCanvas, x, y, w, h, 0, 0, w, h);
 
-  overlayCanvas.addEventListener('touchstart', e => {
-    if (e.touches.length === 1) {
-      e.preventDefault();
-      beginCrop(e.touches[0].clientX, e.touches[0].clientY);
+    if (!autoTrim) return temp.toDataURL('image/png');
+
+    // Auto-trim excess white margin around diagram/graph (like PDF2DOCX V3)
+    const imgData = tctx.getImageData(0, 0, w, h).data;
+    let top = h, left = w, bottomTrim = 0, rightTrim = 0;
+    let foundInk = false;
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        const idx = (py * w + px) * 4;
+        if (imgData[idx] < 245 || imgData[idx + 1] < 245 || imgData[idx + 2] < 245) {
+          foundInk = true;
+          if (py < top) top = py;
+          if (py > bottomTrim) bottomTrim = py;
+          if (px < left) left = px;
+          if (px > rightTrim) rightTrim = px;
+        }
+      }
     }
-  }, { passive: false });
-  overlayCanvas.addEventListener('touchmove', e => {
-    if (e.touches.length === 1) {
-      e.preventDefault();
-      moveCrop(e.touches[0].clientX, e.touches[0].clientY);
-    }
-  }, { passive: false });
-  overlayCanvas.addEventListener('touchend', endCrop);
+    if (!foundInk || rightTrim <= left || bottomTrim <= top) return temp.toDataURL('image/png');
 
-  clearBoxesBtn.addEventListener('click', () => {
-    state.manualBoxes = [];
-    if (state.pagesData[state.currentPage]) {
-      state.pagesData[state.currentPage].figures = {};
-    }
-    redrawOverlay();
-    updateFiguresGallery();
-    renderAllPagesPreview();
-  });
+    const pad = 6;
+    const tx = Math.max(0, left - pad);
+    const ty = Math.max(0, top - pad);
+    const tw = Math.min(w - tx, (rightTrim - left + 1) + pad * 2);
+    const th = Math.min(h - ty, (bottomTrim - top + 1) + pad * 2);
 
-  function redrawOverlay() {
-    const ctx = overlayCanvas.getContext('2d');
-    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    const trimmedCanvas = document.createElement('canvas');
+    trimmedCanvas.width = tw;
+    trimmedCanvas.height = th;
+    const trCtx = trimmedCanvas.getContext('2d');
+    trCtx.fillStyle = '#ffffff';
+    trCtx.fillRect(0, 0, tw, th);
+    trCtx.drawImage(temp, tx, ty, tw, th, 0, 0, tw, th);
+    return trimmedCanvas.toDataURL('image/png');
+  }
 
-    clearBoxesBtn.classList.toggle('hidden', state.manualBoxes.length === 0);
+  async function ocrCustomRegionDataUrl(regionDataUrl) {
+    try {
+      showStatus('Đang bóc tách riêng vùng vừa khoanh chọn...', true, false);
+      const base64Region = regionDataUrl.split(',')[1];
+      const apiKey = apiKeyInput.value.trim();
+      const model = modelSelect.value;
 
-    state.manualBoxes.forEach(item => {
-      const [ymin, xmin, ymax, xmax] = item.box;
-      const x = (xmin / 1000) * overlayCanvas.width;
-      const y = (ymin / 1000) * overlayCanvas.height;
-      const w = ((xmax - xmin) / 1000) * overlayCanvas.width;
-      const h = ((ymax - ymin) / 1000) * overlayCanvas.height;
+      const promptText = `Bạn là hệ thống bóc tách đề thi Toán / Vật lí / KHTN Việt Nam sang định dạng chuẩn Word.
+Hãy trích xuất chính xác 100% nội dung trong vùng ảnh được khoanh chọn này:
+- Toàn bộ công thức, biến số, chỉ số trên/dưới, phân số, căn thức, vectơ, chữ cái Hy Lạp bọc trong $ ... $ (tách riêng chữ tiếng Việt và đơn vị đo m/s, m/s^2, kg, N, cm... ra ngoài cặp dấu $).
+- Giữ nguyên bảng biểu (dùng bảng Markdown | cột 1 | cột 2 |) và chữ đậm **...**, chữ nghiêng *...*.
+- Chỉ trả về nội dung đã trích xuất, không giải thích thêm.`;
 
-      ctx.strokeStyle = '#059669';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 4]);
-      ctx.strokeRect(x, y, w, h);
-      ctx.setLineDash([]);
+      const result = await callGeminiEndpoint(model, apiKey, {
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inline_data: { mime_type: 'image/png', data: base64Region } }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 8192,
+          thinkingConfig: { thinkingBudget: 0 }
+        }
+      });
 
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
-      ctx.fillRect(x, y, w, h);
+      const extracted = result.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+      if (!extracted) throw new Error('Không nhận diện được nội dung trong vùng chọn.');
 
-      ctx.fillStyle = '#059669';
-      ctx.fillRect(x, Math.max(0, y - 24), 145, 24);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.fillText(item.id, x + 6, Math.max(17, y - 6));
-    });
+      const p = state.currentPage;
+      if (!state.pagesData[p]) state.pagesData[p] = { markup: '', figures: {} };
+      state.pagesData[p].markup = state.pagesData[p].markup
+        ? `${state.pagesData[p].markup}\n\n${extracted}`
+        : extracted;
 
-    if (state.currentRect) {
-      const r = state.currentRect;
-      ctx.strokeStyle = '#2563eb';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.15)';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
+      renderAllPagesPreview();
+      exportDocxBtn.disabled = false;
+      showStatus('Đã bóc tách và nối vùng chọn vào bản Word bên phải!', false, false);
+    } catch (err) {
+      showStatus(`Lỗi OCR vùng chọn: ${err.message}`, false, true);
     }
   }
 
@@ -1000,12 +1096,41 @@
   async function processCurrentPageWithGemini(pageNum) {
     const apiKey = apiKeyInput.value.trim();
     const model = modelSelect.value;
+    const cropMode = cropModeSelect ? cropModeSelect.value : 'manual_plus_ai';
     const fidelity = fidelityModeSelect.value;
     const base64Image = getOptimizedApiImageBase64();
+
+    // Preserve pre-cropped manual figures on this page before calling AI
+    const existingPageData = state.pagesData[pageNum] || { markup: '', figures: {} };
+    const preCroppedFigures = {};
+    Object.values(existingPageData.figures).forEach(f => {
+      if (f.isManual) preCroppedFigures[f.id] = f;
+    });
+    const manualList = Object.values(preCroppedFigures);
 
     const fidelityInstruction = fidelity === 'verbatim100'
       ? 'GIỮ NGUYÊN 100% TỪNG CÂU CHỮ, SỐ LIỆU, ĐÁP ÁN VÀ CÁCH DIỄN ĐẠT CỦA TÀI LIỆU GỐC. Không tự ý thêm bớt hay tóm tắt nội dung.'
       : 'Giữ nguyên 100% nội dung và số liệu gốc, chỉ chuẩn hóa nhẹ lỗi đánh máy rõ ràng (ví dụ 30^0 -> 30^\\circ, sửa dính chữ a)Tính -> a) Tính).';
+
+    let manualCropInstruction = '';
+    if (manualList.length > 0) {
+      const descList = manualList
+        .map(f => `- Mã "${f.id}": tọa độ [ymin=${f.box[0]}, xmin=${f.box[1]}, ymax=${f.box[2]}, xmax=${f.box[3]}]`)
+        .join('\n');
+      manualCropInstruction = `
+6. CÁC VÙNG HÌNH NGƯỜI DÙNG ĐÃ ĐÁNH DẤU CẮT SẴN TRÊN TRANG NÀY (BẮT BUỘC TUÂN THỦ):
+${descList}
+   - Đối với mỗi vùng đã đánh dấu trên:
+     * KHÔNG đọc lại các chữ, nhãn, kí hiệu nằm bên trong khung tọa độ đó thành văn bản.
+     * Nếu vùng hình này nằm song song bên phải một đoạn đề bài (như trong ảnh đề Vật lí/Toán): hãy dùng block type "side_by_side", đặt văn bản đề bài bên trái vào "left_text" và điền đúng mã vùng vào "right_figure_id" (ví dụ "${manualList[0].id}").
+     * Nếu vùng hình này đứng riêng một hàng giữa hai đoạn văn: hãy dùng block type "figure" với "existing_figure_id" là mã vùng đó (không cần tạo box_2d mới đè lên).
+   - ${cropMode === 'manual_only'
+        ? 'Người dùng đã chọn chế độ CHỈ DÙNG KHUNG CẮT TAY: tuyệt đối KHÔNG tự tạo thêm hình mới nào ngoài danh sách mã vùng trên.'
+        : 'Ngoài danh sách vùng đã đánh dấu trên, nếu còn đồ thị/hình vẽ nào khác chưa được khoanh thì mới tạo thêm block "figure" với "box_2d" mới.'}`;
+    } else if (cropMode === 'manual_only') {
+      manualCropInstruction = `
+6. Người dùng đã chọn chế độ CHỈ DÙNG KHUNG CẮT TAY và trang này không có khung cắt nào: không tạo block "figure" tự động.`;
+    }
 
     const promptText = `Bạn là hệ thống số hóa đề thi và tài liệu Khoa học Tự nhiên / Toán / Vật lí Việt Nam sang cấu trúc chuẩn Word.
 Hãy phân tích toàn bộ trang tài liệu trong ảnh theo thứ tự đọc tự nhiên từ trên xuống dưới, từ trái sang phải (nếu chia cột báo chí, đọc hết cột trái rồi sang cột phải) và trả về JSON theo đúng schema.
@@ -1021,9 +1146,9 @@ QUY TẮC BẮT BUỘC:
    - Xác định đúng "align" ("left", "center", "right", "justify") cho từng đoạn văn/tiêu đề (ví dụ tiêu đề phần giữa trang thì "center").
 4. BẢNG BIỂU & BỐ CỤC SONG SONG:
    - Nếu là bảng dữ liệu có kẻ khung (kể cả bảng gộp ô hoặc có tô màu nền): dùng block type "table" với mảng 2 chiều "rows" (mỗi ô là object { "text": "...", "colspan": 1, "rowspan": 1, "align": "left|center|right", "bg": "#HEX hoặc rỗng" }).
-   - Nếu một câu hỏi có đoạn đề bài nằm bên trái và hình vẽ hoặc bảng nhỏ nằm song song ngay bên phải: dùng block type "side_by_side", điền nội dung bên trái vào "left_text" và tọa độ hình vẽ bên phải vào "right_box_2d" (hoặc bảng bên phải vào "right_rows").
+   - Nếu một câu hỏi có đoạn đề bài nằm bên trái và hình vẽ hoặc bảng nhỏ nằm song song ngay bên phải: dùng block type "side_by_side", điền nội dung bên trái vào "left_text" và mã hình bên phải vào "right_figure_id" (nếu dùng khung cắt sẵn) hoặc tọa độ vào "right_box_2d" (hoặc bảng bên phải vào "right_rows").
 5. HÌNH VẼ, SƠ ĐỒ MẠCH ĐIỆN, ĐỒ THỊ:
-   - Nếu hình vẽ/đồ thị đứng riêng giữa trang: dùng block type "figure" kèm tọa độ khung bao chính xác "box_2d": [ymin, xmin, ymax, xmax] theo thang 0..1000 bao trọn toàn bộ hình và các nhãn chữ/trục tọa độ thuộc hình đó. Không lặp lại các nhãn chữ bên trong hình ra ngoài đoạn văn bản.`;
+   - Nếu hình vẽ/đồ thị đứng riêng giữa trang: dùng block type "figure" kèm "existing_figure_id" (nếu trùng vùng cắt sẵn) hoặc tọa độ khung bao chính xác "box_2d": [ymin, xmin, ymax, xmax] theo thang 0..1000 bao trọn toàn bộ hình và các nhãn chữ/trục tọa độ thuộc hình đó. Không lặp lại các nhãn chữ bên trong hình ra ngoài đoạn văn bản.${manualCropInstruction}`;
 
     const cellSchema = {
       type: 'OBJECT',
@@ -1031,7 +1156,7 @@ QUY TẮC BẮT BUỘC:
         text: { type: 'STRING' },
         colspan: { type: 'INTEGER' },
         rowspan: { type: 'INTEGER' },
-        align: { type: 'STRING', enum: ['left', 'center', 'right'] },
+        align: { type: 'STRING', enum: ['left', 'center', 'right', 'justify'] },
         bg: { type: 'STRING' }
       },
       required: ['text']
@@ -1074,11 +1199,13 @@ QUY TẮC BẮT BUỘC:
                     }
                   },
                   caption: { type: 'STRING' },
+                  existing_figure_id: { type: 'STRING' },
                   box_2d: {
                     type: 'ARRAY',
                     items: { type: 'INTEGER' }
                   },
                   left_text: { type: 'STRING' },
+                  right_figure_id: { type: 'STRING' },
                   right_box_2d: {
                     type: 'ARRAY',
                     items: { type: 'INTEGER' }
@@ -1113,7 +1240,8 @@ QUY TẮC BẮT BUỘC:
       parsed = JSON.parse(cleanedJson);
     }
     const mdLines = [];
-    const pageFigures = {};
+    const pageFigures = { ...preCroppedFigures };
+    const usedPreCroppedIds = new Set();
 
     for (const block of (parsed.blocks || [])) {
       const alignPrefix = (block.align && block.align !== 'left') ? `[[ALIGN:${block.align}]] ` : '';
@@ -1125,21 +1253,30 @@ QUY TẮC BẮT BUỘC:
         mdLines.push(`${alignPrefix}${cleanPara}`);
       } else if (block.type === 'table' && Array.isArray(block.rows) && block.rows.length > 0) {
         mdLines.push(serializeTableBlock(block.rows));
-      } else if (block.type === 'figure' && Array.isArray(block.box_2d) && block.box_2d.length === 4) {
-        const figId = `fig_p${pageNum}_${state.figCounter++}`;
-        const dataUrl = cropFromSourceCanvas(block.box_2d, 10);
-        pageFigures[figId] = {
-          id: figId,
-          box: block.box_2d,
-          caption: block.caption || '',
-          dataUrl,
-          page: pageNum
-        };
-        mdLines.push(`[[FIG:${figId}]]`);
+      } else if (block.type === 'figure') {
+        if (block.existing_figure_id && pageFigures[block.existing_figure_id]) {
+          usedPreCroppedIds.add(block.existing_figure_id);
+          mdLines.push(`[[FIG:${block.existing_figure_id}]]`);
+        } else if (cropMode !== 'manual_only' && Array.isArray(block.box_2d) && block.box_2d.length === 4) {
+          const figId = `fig_p${pageNum}_${state.figCounter++}`;
+          const dataUrl = cropFromSourceCanvas(block.box_2d, 10);
+          pageFigures[figId] = {
+            id: figId,
+            box: block.box_2d,
+            caption: block.caption || '',
+            dataUrl,
+            page: pageNum,
+            isManual: false
+          };
+          mdLines.push(`[[FIG:${figId}]]`);
+        }
       } else if (block.type === 'side_by_side') {
         const leftPart = (block.left_text || '').trim();
         let rightPart = '';
-        if (Array.isArray(block.right_box_2d) && block.right_box_2d.length === 4) {
+        if (block.right_figure_id && pageFigures[block.right_figure_id]) {
+          usedPreCroppedIds.add(block.right_figure_id);
+          rightPart = `[[FIG:${block.right_figure_id}]]`;
+        } else if (cropMode !== 'manual_only' && Array.isArray(block.right_box_2d) && block.right_box_2d.length === 4) {
           const figId = `fig_p${pageNum}_${state.figCounter++}`;
           const dataUrl = cropFromSourceCanvas(block.right_box_2d, 10);
           pageFigures[figId] = {
@@ -1147,13 +1284,21 @@ QUY TẮC BẮT BUỘC:
             box: block.right_box_2d,
             caption: block.caption || '',
             dataUrl,
-            page: pageNum
+            page: pageNum,
+            isManual: false
           };
           rightPart = `[[FIG:${figId}]]`;
         } else if (Array.isArray(block.right_rows) && block.right_rows.length > 0) {
           rightPart = serializeTableBlock(block.right_rows);
         }
         mdLines.push(`[[SIDE_BY_SIDE]]\n${leftPart}\n[[RIGHT_COL]]\n${rightPart}\n[[/SIDE_BY_SIDE]]`);
+      }
+    }
+
+    // Ensure any pre-cropped figure that AI forgot to place still appears at the bottom of the page
+    for (const preFig of manualList) {
+      if (!usedPreCroppedIds.has(preFig.id)) {
+        mdLines.push(`[[FIG:${preFig.id}]]`);
       }
     }
 
@@ -1426,6 +1571,11 @@ QUY TẮC BẮT BUỘC:
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.+?)\*/g, '<em>$1</em>');
 
+    // Vietnamese exam standard preset: highlight A., B., C., D. labels in red bold
+    if (examPresetSelect && examPresetSelect.value === 'standard') {
+      protectedText = protectedText.replace(/(^|\s|>)(<strong>)?([A-D]\.)(<\/strong>)?(?=\s)/g, '$1<strong style="color:#c00000">$3</strong>');
+    }
+
     protectedText = protectedText.replace(/@@FIG_(\d+)@@/g, (_, idx) => {
       const id = figTokens[Number(idx)];
       const fig = figsMap ? figsMap[id] : null;
@@ -1644,34 +1794,34 @@ QUY TẮC BẮT BUỘC:
     const mPr = upright ? '<m:rPr><m:sty m:val="p"/></m:rPr>' : '';
     return `<m:r>${mPr}<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr><m:t xml:space="preserve">${xmlEscape(text)}</m:t></m:r>`;
   }
-
-  function ensureNonEmptyOmml(xml) {
-    return (xml && xml.trim()) ? xml : ommlRun(' ');
+  function textRunXml(text, bold = false, italic = false, underline = false, superSub = '', colorHex = '') {
+    if (!text) return '';
+    let rPr = '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/><w:szCs w:val="26"/>';
+    if (bold) rPr += '<w:b/><w:bCs/>';
+    if (italic) rPr += '<w:i/><w:iCs/>';
+    if (underline) rPr += '<w:u w:val="single"/>';
+    if (colorHex) rPr += `<w:color w:val="${colorHex}"/>`;
+    if (superSub === 'sup') rPr += '<w:vertAlign w:val="superscript"/>';
+    if (superSub === 'sub') rPr += '<w:vertAlign w:val="subscript"/>';
+    rPr += '</w:rPr>';
+    return `<w:r>${rPr}<w:t xml:space="preserve">${xmlEscape(text)}</w:t></w:r>`;
   }
 
-  function convertMmlChildren(parent) {
+  function renderTextWithExamColor(text, bold, italic, underline, superSub) {
+    if (!examPresetSelect || examPresetSelect.value !== 'standard') {
+      return textRunXml(text, bold, italic, underline, superSub);
+    }
+    const parts = text.split(/((?:^|\s)[A-D]\.(?=\s))/g);
     let out = '';
-    const children = Array.from(parent.childNodes);
-
-    for (let i = 0; i < children.length; i++) {
-      const node = children[i];
-      if (node.nodeType === 3) {
-        const t = node.textContent.trim();
-        if (t) out += ommlRun(t);
-      } else if (node.nodeType === 1) {
-        if (
-          node.localName === 'mo' &&
-          node.textContent.trim() === '{' &&
-          i + 1 < children.length &&
-          children[i + 1].nodeType === 1 &&
-          children[i + 1].localName === 'mtable'
-        ) {
-          const matrixXml = buildOmmlMatrix(children[i + 1], 'left');
-          out += `<m:d><m:dPr><m:begChr m:val="{"/><m:endChr m:val=""/></m:dPr><m:e>${matrixXml}</m:e></m:d>`;
-          i++;
-          continue;
-        }
-        out += convertMmlNode(node);
+    for (const p of parts) {
+      if (!p) continue;
+      if (/^\s?[A-D]\.$/.test(p)) {
+        const leadingSpace = p.startsWith(' ') ? ' ' : '';
+        const label = p.trim();
+        if (leadingSpace) out += textRunXml(leadingSpace, bold, italic, underline, superSub);
+        out += textRunXml(label, true, italic, underline, superSub, 'C00000');
+      } else {
+        out += textRunXml(p, bold, italic, underline, superSub);
       }
     }
     return out;
@@ -1955,17 +2105,17 @@ QUY TẮC BẮT BUỘC:
         for (const part of styleParts) {
           if (!part) continue;
           if (part.startsWith('**') && part.endsWith('**')) {
-            xml += textRunXml(part.slice(2, -2), true, false);
+            xml += renderTextWithExamColor(part.slice(2, -2), true, false, false, '');
           } else if (part.startsWith('*') && part.endsWith('*')) {
-            xml += textRunXml(part.slice(1, -1), forceBold, true);
+            xml += renderTextWithExamColor(part.slice(1, -1), forceBold, true, false, '');
           } else if (/^<u>[\s\S]+<\/u>$/i.test(part)) {
-            xml += textRunXml(part.slice(3, -4), forceBold, false, true);
+            xml += renderTextWithExamColor(part.slice(3, -4), forceBold, false, true, '');
           } else if (/^<sup>[\s\S]+<\/sup>$/i.test(part)) {
-            xml += textRunXml(part.slice(5, -6), forceBold, false, false, 'sup');
+            xml += renderTextWithExamColor(part.slice(5, -6), forceBold, false, false, 'sup');
           } else if (/^<sub>[\s\S]+<\/sub>$/i.test(part)) {
-            xml += textRunXml(part.slice(5, -6), forceBold, false, false, 'sub');
+            xml += renderTextWithExamColor(part.slice(5, -6), forceBold, false, false, 'sub');
           } else {
-            xml += textRunXml(part, forceBold, false);
+            xml += renderTextWithExamColor(part, forceBold, false, false, '');
           }
         }
       }
