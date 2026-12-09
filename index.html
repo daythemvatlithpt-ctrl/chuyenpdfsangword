@@ -140,6 +140,36 @@
         <button id="prevPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40">◀</button>
         <span id="pageIndicator" class="font-semibold px-1">Trang 1 / 1</span>
         <button id="nextPageBtn" type="button" class="px-2 py-0.5 bg-white border rounded hover:bg-slate-50 disabled:opacity-40">▶</button>
+        <label class="ml-1.5 pl-2 border-l border-slate-300 flex items-center gap-1 cursor-pointer text-slate-700 font-medium select-none" title="Đánh dấu hoặc bỏ chọn trang đang xem">
+          <input id="selectCurrentPageChk" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+          <span>Chọn trang này</span>
+        </label>
+      </div>
+
+      <!-- PDF Page Range / Specific Pages Selector -->
+      <div id="pageRangeBox" class="hidden flex-wrap items-center gap-1.5 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200 text-xs">
+        <span class="font-semibold text-indigo-900">Phạm vi:</span>
+        <select id="pageRangeMode" class="bg-white border border-indigo-200 text-indigo-950 font-medium rounded px-2 py-0.5 focus:outline-none">
+          <option value="all">Tất cả trang</option>
+          <option value="range" selected>Từ trang → đến trang</option>
+          <option value="custom">Chọn trang cụ thể</option>
+        </select>
+
+        <!-- From - To Inputs -->
+        <div id="rangeInputs" class="flex items-center gap-1">
+          <span class="text-slate-600">Từ</span>
+          <input id="fromPageInput" type="number" min="1" value="1"
+            class="w-14 bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-center font-semibold text-slate-800 focus:outline-none focus:border-indigo-500" />
+          <span class="text-slate-600">đến</span>
+          <input id="toPageInput" type="number" min="1" value="1"
+            class="w-14 bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-center font-semibold text-slate-800 focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <!-- Specific Pages Input -->
+        <div id="customPagesWrap" class="hidden items-center gap-1">
+          <input id="specificPagesInput" type="text" placeholder="VD: 1, 3, 5-8"
+            class="w-36 sm:w-44 bg-white border border-indigo-200 rounded px-2 py-0.5 font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
+        </div>
       </div>
     </div>
 
@@ -149,8 +179,12 @@
         <span>⚡ Chuyển trang hiện tại</span>
       </button>
       <button id="convertAllBtn" type="button" disabled
-        class="hidden bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm transition">
-        <span>📚 Chuyển toàn bộ PDF</span>
+        class="hidden bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5">
+        <span id="convertAllBtnText">📚 Chuyển PDF đã chọn</span>
+      </button>
+      <button id="stopBatchBtn" type="button"
+        class="hidden bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs px-3 py-2 rounded-lg shadow-sm transition flex items-center gap-1">
+        <span>⏹️ Dừng</span>
       </button>
       <button id="exportDocxBtn" type="button" disabled
         class="bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs px-4 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5">
@@ -203,7 +237,7 @@
       </div>
     </section>
 
-    <!-- RIGHT PANE: LIVE PREVIEW, STRUCTURED JSON/MARKDOWN EDITOR & CROPPED FIGURES -->
+    <!-- RIGHT PANE: LIVE PREVIEW, STRUCTURED EDITOR & CROPPED FIGURES -->
     <section class="flex flex-col bg-white overflow-hidden">
       <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 flex items-center justify-between text-xs shrink-0">
         <div class="flex items-center gap-1">
@@ -232,7 +266,7 @@
       <!-- Tab 2: Raw Structured Editor -->
       <div id="editorPane" class="hidden flex-1 flex-col p-4 bg-slate-50 overflow-hidden">
         <div class="text-xs text-slate-600 mb-2 flex flex-wrap justify-between items-center gap-2">
-          <span>Chỉnh sửa văn bản, công thức <code>$...$</code>, bảng HTML/Markdown hoặc mã ảnh <code>[[FIG:mã_hình]]</code>:</span>
+          <span>Chỉnh sửa văn bản, công thức <code>$...$</code>, bảng Markdown/HTML hoặc mã ảnh <code>[[FIG:mã_hình]]</code>:</span>
           <button id="applyEditBtn" type="button" class="bg-blue-600 text-white px-3 py-1 rounded font-semibold hover:bg-blue-700">Cập nhật Xem trước</button>
         </div>
         <textarea id="rawEditor" class="flex-1 w-full p-3 border border-slate-300 rounded-lg font-mono text-sm focus:outline-none focus:border-blue-500 resize-none" placeholder="Nội dung cấu trúc sẽ hiển thị ở đây..."></textarea>
@@ -257,10 +291,10 @@
         <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
       <div class="text-sm text-slate-700 space-y-2.5 mb-4">
-        <p><b>1. Lấy Gemini API Key miễn phí (khi chạy file trực tiếp trên máy tính):</b></p>
+        <p><b>1. Lấy Gemini API Key miễn phí:</b></p>
         <ol class="list-decimal list-inside space-y-1 pl-2">
           <li>Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-semibold">Google AI Studio (aistudio.google.com/apikey)</a> và đăng nhập Google.</li>
-          <li>Nhấn <b>Create API key</b> và dán chuỗi <code>AIzaSy...</code> vào ô <b>API Key</b> trên thanh công cụ.</li>
+          <li>Nhấn <b>Create API key</b> và dán chuỗi mã vào ô <b>API Key</b> trên thanh công cụ (lưu cục bộ trên trình duyệt của bạn).</li>
         </ol>
         <p><b>2. Chuyển công thức sang MathType trong Word:</b></p>
         <p class="text-xs text-slate-600 bg-slate-100 p-2.5 rounded-lg">
@@ -285,14 +319,14 @@
     pdfDoc: null,
     totalPages: 0,
     currentPage: 1,
-    // pageNum -> { blocks: Array, markup: string, figures: { [id]: { id, box, caption, dataUrl, page } } }
-    pagesData: {},
+    pagesData: {}, // pageNum -> { markup: string, figures: { [id]: { id, box, caption, dataUrl, page } } }
     manualBoxes: [],
     isDrawing: false,
     startX: 0,
     startY: 0,
     currentRect: null,
-    figCounter: 1
+    figCounter: 1,
+    stopBatchRequested: false
   };
 
   // --- DOM ELEMENTS ---
@@ -320,9 +354,20 @@
   const prevPageBtn = document.getElementById('prevPageBtn');
   const nextPageBtn = document.getElementById('nextPageBtn');
   const pageIndicator = document.getElementById('pageIndicator');
+  const selectCurrentPageChk = document.getElementById('selectCurrentPageChk');
+
+  const pageRangeBox = document.getElementById('pageRangeBox');
+  const pageRangeMode = document.getElementById('pageRangeMode');
+  const rangeInputs = document.getElementById('rangeInputs');
+  const fromPageInput = document.getElementById('fromPageInput');
+  const toPageInput = document.getElementById('toPageInput');
+  const customPagesWrap = document.getElementById('customPagesWrap');
+  const specificPagesInput = document.getElementById('specificPagesInput');
 
   const convertCurrentBtn = document.getElementById('convertCurrentBtn');
   const convertAllBtn = document.getElementById('convertAllBtn');
+  const convertAllBtnText = document.getElementById('convertAllBtnText');
+  const stopBatchBtn = document.getElementById('stopBatchBtn');
   const exportDocxBtn = document.getElementById('exportDocxBtn');
 
   const statusBar = document.getElementById('statusBar');
@@ -344,62 +389,17 @@
   const clearBoxesBtn = document.getElementById('clearBoxesBtn');
   const copyAllTextBtn = document.getElementById('copyAllTextBtn');
 
-  // --- INITIALIZATION ---
-  const DEFAULT_API_KEY = '';
-  const savedKey = localStorage.getItem('gemini_ocr_api_key');
-  apiKeyInput.value = (savedKey && savedKey.trim()) ? savedKey.trim() : DEFAULT_API_KEY;
+  // --- INITIALIZATION & API KEY HANDLING ---
+  const savedKey = localStorage.getItem('gemini_ocr_api_key') || '';
+  if (savedKey) apiKeyInput.value = savedKey;
 
   apiKeyInput.addEventListener('input', () => {
     localStorage.setItem('gemini_ocr_api_key', apiKeyInput.value.trim());
-    apiKeyBox.classList.remove('border-red-500', 'ring-2', 'ring-red-400');
+    apiKeyBox.classList.remove('border-red-500', 'ring-2', 'ring-red-500');
   });
 
   toggleKeyBtn.addEventListener('click', () => {
     apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
-  });
-
-  testKeyBtn.addEventListener('click', async () => {
-    const key = apiKeyInput.value.trim();
-    if (!key) {
-      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-400');
-      apiKeyInput.focus();
-      showStatus('Bạn chưa nhập API Key! Hãy bấm "Lấy Key?" để tạo mã miễn phí tại Google AI Studio.', false, true);
-      return;
-    }
-    try {
-      showStatus('Đang kiểm tra kết nối thực tế với Gemini API...', true, false);
-      const testPayload = {
-        contents: [{ parts: [{ text: 'OK' }] }],
-        generationConfig: { maxOutputTokens: 5 }
-      };
-      // Test 1: Standard AI Studio endpoint with x-goog-api-key header (required for AQ. keys)
-      let res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': key
-        },
-        body: JSON.stringify(testPayload)
-      });
-      // Test 2: Vertex AI Express endpoint fallback for AQ. keys
-      if (!res.ok && (res.status === 401 || res.status === 403)) {
-        res = await fetch(`https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(testPayload)
-        });
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error?.message || `HTTP ${res.status}`);
-      }
-      apiKeyBox.classList.remove('border-red-500', 'ring-2', 'ring-red-400');
-      apiKeyBox.classList.add('border-emerald-500');
-      showStatus('API Key hoạt động tốt! Bạn có thể bấm "Chuyển trang hiện tại" hoặc "Chuyển toàn bộ PDF".', false, false);
-    } catch (err) {
-      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-400');
-      showStatus(`Key bị từ chối (${err.message}). Hãy kiểm tra Project trên aistudio.google.com/apikey hoặc đổi Key Gmail khác.`, false, true);
-    }
   });
 
   helpKeyBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
@@ -408,38 +408,67 @@
   closeStatusBtn.addEventListener('click', () => statusBar.classList.add('hidden'));
 
   function showStatus(msg, spinning = true, isError = false) {
-    statusBar.classList.remove('hidden');
-    statusBar.className = isError
-      ? 'bg-red-50 border-b border-red-200 px-4 py-1.5 text-xs text-red-900 flex items-center justify-between shrink-0'
-      : 'bg-blue-50 border-b border-blue-200 px-4 py-1.5 text-xs text-blue-900 flex items-center justify-between shrink-0';
+    statusBar.classList.remove('hidden', 'bg-blue-50', 'border-blue-200', 'text-blue-900', 'bg-red-50', 'border-red-300', 'text-red-800');
+    if (isError) {
+      statusBar.classList.add('bg-red-50', 'border-red-300', 'text-red-800');
+    } else {
+      statusBar.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-900');
+    }
     statusText.textContent = msg;
     statusSpinner.style.display = spinning ? 'inline-block' : 'none';
   }
 
-  // --- EXPONENTIAL BACKOFF FETCH HELPER ---
-  async function fetchWithRetry(url, options, maxRetries = 4) {
-    let delay = 1000;
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  async function callGeminiEndpoint(model, apiKey, payload) {
+    const endpoints = [
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
+    ];
+
+    let lastError = null;
+    for (const url of endpoints) {
       try {
-        const response = await fetch(url, options);
-        if (response.status === 429 || response.status >= 500) {
-          if (attempt < maxRetries) {
-            await new Promise(res => setTimeout(res, delay));
-            delay *= 2;
-            continue;
-          }
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          return await res.json();
         }
-        return response;
-      } catch (err) {
-        if (attempt < maxRetries) {
-          await new Promise(res => setTimeout(res, delay));
-          delay *= 2;
-          continue;
-        }
-        throw err;
+        const errJson = await res.json().catch(() => ({}));
+        lastError = new Error(errJson.error?.message || `HTTP ${res.status}`);
+      } catch (netErr) {
+        lastError = netErr;
       }
     }
+    throw lastError || new Error('Không thể kết nối tới dịch vụ Gemini.');
   }
+
+  testKeyBtn.addEventListener('click', async () => {
+    const key = apiKeyInput.value.trim();
+    if (!key) {
+      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-500');
+      showStatus('Vui lòng dán Gemini API Key vào ô phía trên trước khi kiểm tra!', false, true);
+      apiKeyInput.focus();
+      return;
+    }
+    try {
+      testKeyBtn.disabled = true;
+      showStatus('Đang kiểm tra kết nối Gemini API Key...', true, false);
+      const model = modelSelect.value;
+      await callGeminiEndpoint(model, key, {
+        contents: [{ parts: [{ text: 'OK' }] }]
+      });
+      showStatus(`API Key hoạt động tốt với model ${model}! Bạn có thể bắt đầu chuyển đổi tài liệu.`, false, false);
+    } catch (err) {
+      showStatus(`API Key không hợp lệ hoặc bị từ chối quyền: ${err.message}`, false, true);
+    } finally {
+      testKeyBtn.disabled = false;
+    }
+  });
 
   // --- TABS SWITCHING ---
   function switchTab(tab) {
@@ -499,10 +528,11 @@
     state.pagesData = {};
     state.manualBoxes = [];
     state.figCounter = 1;
+    exportDocxBtn.disabled = true;
     updateFiguresGallery();
 
     if (file.type === 'application/pdf') {
-      showStatus('Đang tải file PDF độ phân giải cao (300 DPI)...', true);
+      showStatus('Đang tải file PDF độ nét cao...', true);
       const arrayBuffer = await file.arrayBuffer();
       state.pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       state.totalPages = state.pdfDoc.numPages;
@@ -511,24 +541,36 @@
       pageNav.classList.remove('hidden');
       pageNav.classList.add('flex');
       if (state.totalPages > 1) {
+        pageRangeBox.classList.remove('hidden');
+        pageRangeBox.classList.add('flex');
+        fromPageInput.max = state.totalPages;
+        toPageInput.max = state.totalPages;
+        fromPageInput.value = 1;
+        toPageInput.value = Math.min(5, state.totalPages);
+        specificPagesInput.value = '1';
+
         convertAllBtn.classList.remove('hidden');
         convertAllBtn.disabled = false;
+        updatePageSelectionUI();
       } else {
+        pageRangeBox.classList.add('hidden');
+        pageRangeBox.classList.remove('flex');
         convertAllBtn.classList.add('hidden');
       }
       await renderPdfPage(1);
-      showStatus(`Đã tải PDF (${state.totalPages} trang). Bấm "Chuyển trang hiện tại" hoặc "Chuyển toàn bộ PDF".`, false);
+      showStatus(`Đã tải PDF (${state.totalPages} trang). Chọn phạm vi trang cần chuyển hoặc bấm "Chuyển trang hiện tại".`, false);
     } else if (file.type.startsWith('image/')) {
       state.pdfDoc = null;
       state.totalPages = 1;
       state.currentPage = 1;
       pageNav.classList.add('hidden');
+      pageRangeBox.classList.add('hidden');
+      pageRangeBox.classList.remove('flex');
       convertAllBtn.classList.add('hidden');
 
       const img = new Image();
       img.onload = () => {
-        // Upscale small images so subscripts & graph ticks stay razor-sharp
-        const scale = img.width < 1200 ? 1.8 : 1.0;
+        const scale = img.width < 1100 ? 1.5 : 1.0;
         sourceCanvas.width = Math.round(img.width * scale);
         sourceCanvas.height = Math.round(img.height * scale);
         const ctx = sourceCanvas.getContext('2d');
@@ -540,6 +582,8 @@
         emptyPrompt.classList.add('hidden');
         canvasWrapper.classList.remove('hidden');
         convertCurrentBtn.disabled = false;
+        redrawOverlay();
+        renderAllPagesPreview();
         showStatus('Đã tải ảnh lên. Bấm "Chuyển trang hiện tại" để bắt đầu!', false);
       };
       img.src = URL.createObjectURL(file);
@@ -548,8 +592,7 @@
 
   async function renderPdfPage(pageNum) {
     const page = await state.pdfDoc.getPage(pageNum);
-    // Render at 3.0x scale (~280-300 DPI) for crystal-clear graphs, diagrams & subscripts
-    const viewport = page.getViewport({ scale: 3.0 });
+    const viewport = page.getViewport({ scale: 2.5 });
     sourceCanvas.width = viewport.width;
     sourceCanvas.height = viewport.height;
     const ctx = sourceCanvas.getContext('2d');
@@ -565,12 +608,135 @@
     pageIndicator.textContent = `Trang ${pageNum} / ${state.totalPages}`;
     prevPageBtn.disabled = pageNum <= 1;
     nextPageBtn.disabled = pageNum >= state.totalPages;
+    updatePageSelectionUI();
 
     const savedPage = state.pagesData[pageNum];
     state.manualBoxes = savedPage ? Object.values(savedPage.figures) : [];
     redrawOverlay();
     renderAllPagesPreview();
   }
+
+  // --- PDF PAGE RANGE & SPECIFIC SELECTION HELPERS ---
+  function formatPageNumbersToRanges(pagesArr) {
+    if (!pagesArr || pagesArr.length === 0) return '';
+    const sorted = Array.from(new Set(pagesArr)).sort((a, b) => a - b);
+    const ranges = [];
+    let start = sorted[0];
+    let prev = sorted[0];
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] === prev + 1) {
+        prev = sorted[i];
+      } else {
+        ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
+        start = sorted[i];
+        prev = sorted[i];
+      }
+    }
+    ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
+    return ranges.join(', ');
+  }
+
+  function parsePageSelection(strict = false) {
+    const total = state.totalPages || 1;
+    const mode = pageRangeMode.value;
+
+    if (mode === 'all') {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    if (mode === 'range') {
+      const fromVal = parseInt(fromPageInput.value, 10);
+      const toVal = parseInt(toPageInput.value, 10);
+      if (isNaN(fromVal) || isNaN(toVal)) {
+        if (strict) throw new Error('Vui lòng nhập đầy đủ số trang bắt đầu và trang kết thúc.');
+        return [];
+      }
+      if (fromVal < 1 || toVal > total || fromVal > toVal) {
+        if (strict) throw new Error(`Khoảng trang không hợp lệ (phải nằm trong 1 – ${total} và trang đầu ≤ trang cuối).`);
+        return [];
+      }
+      const pages = [];
+      for (let p = fromVal; p <= toVal; p++) pages.push(p);
+      return pages;
+    }
+
+    // mode === 'custom'
+    const raw = (specificPagesInput.value || '').trim();
+    if (!raw) {
+      if (strict) throw new Error(`Vui lòng nhập các trang cần chuyển (VD: 1, 3, 5-8) trong khoảng 1 – ${total}.`);
+      return [];
+    }
+
+    const parts = raw.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+    const pageSet = new Set();
+
+    for (const part of parts) {
+      const singleMatch = part.match(/^(\d+)$/);
+      const rangeMatch = part.match(/^(\d+)\s*-\s*(\d+)$/);
+
+      if (singleMatch) {
+        const p = parseInt(singleMatch[1], 10);
+        if (p < 1 || p > total) {
+          if (strict) throw new Error(`Trang ${p} nằm ngoài phạm vi tài liệu (1 – ${total}).`);
+          continue;
+        }
+        pageSet.add(p);
+      } else if (rangeMatch) {
+        const a = parseInt(rangeMatch[1], 10);
+        const b = parseInt(rangeMatch[2], 10);
+        if (a < 1 || b > total || a > b) {
+          if (strict) throw new Error(`Khoảng trang "${part}" không hợp lệ (tài liệu có ${total} trang).`);
+          continue;
+        }
+        for (let p = a; p <= b; p++) pageSet.add(p);
+      } else {
+        if (strict) throw new Error(`Định dạng "${part}" không hợp lệ. Hãy nhập theo mẫu: 1, 3, 5-8`);
+      }
+    }
+
+    const result = Array.from(pageSet).sort((a, b) => a - b);
+    if (strict && result.length === 0) {
+      throw new Error(`Không tìm thấy trang hợp lệ nào trong khoảng 1 – ${total}.`);
+    }
+    return result;
+  }
+
+  function updatePageSelectionUI() {
+    const mode = pageRangeMode.value;
+    rangeInputs.classList.toggle('hidden', mode !== 'range');
+    rangeInputs.classList.toggle('flex', mode === 'range');
+    customPagesWrap.classList.toggle('hidden', mode !== 'custom');
+    customPagesWrap.classList.toggle('flex', mode === 'custom');
+
+    const selectedPages = parsePageSelection(false);
+    selectCurrentPageChk.checked = selectedPages.includes(state.currentPage);
+
+    if (mode === 'all') {
+      convertAllBtnText.textContent = `📚 Chuyển toàn bộ (${state.totalPages} trang)`;
+    } else if (selectedPages.length > 0) {
+      convertAllBtnText.textContent = `📚 Chuyển ${selectedPages.length} trang đã chọn`;
+    } else {
+      convertAllBtnText.textContent = `📚 Chuyển các trang đã chọn`;
+    }
+  }
+
+  pageRangeMode.addEventListener('change', updatePageSelectionUI);
+  fromPageInput.addEventListener('input', updatePageSelectionUI);
+  toPageInput.addEventListener('input', updatePageSelectionUI);
+  specificPagesInput.addEventListener('input', updatePageSelectionUI);
+
+  selectCurrentPageChk.addEventListener('change', () => {
+    const currentSelection = parsePageSelection(false);
+    const pageSet = new Set(currentSelection);
+    if (selectCurrentPageChk.checked) {
+      pageSet.add(state.currentPage);
+    } else {
+      pageSet.delete(state.currentPage);
+    }
+    pageRangeMode.value = 'custom';
+    specificPagesInput.value = formatPageNumbersToRanges(Array.from(pageSet));
+    updatePageSelectionUI();
+  });
 
   prevPageBtn.addEventListener('click', () => {
     if (state.currentPage > 1) {
@@ -649,9 +815,10 @@
       state.manualBoxes.push(figObj);
 
       if (state.pagesData[state.currentPage].markup) {
-        state.pagesData[state.currentPage].markup += `\n\n[[FIG:${figId}]]\n`;
+        state.pagesData[state.currentPage].markup += `\n\n[[FIG:${figId}]]`;
         renderAllPagesPreview();
       }
+      exportDocxBtn.disabled = false;
       updateFiguresGallery();
       showStatus(`Đã cắt thêm vùng hình [${figId}]. Bạn có thể chèn [[FIG:${figId}]] vào vị trí bất kỳ.`, false);
     }
@@ -696,10 +863,10 @@
       ctx.fillRect(x, y, w, h);
 
       ctx.fillStyle = '#059669';
-      ctx.fillRect(x, Math.max(0, y - 26), 150, 26);
+      ctx.fillRect(x, Math.max(0, y - 24), 140, 24);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 15px sans-serif';
-      ctx.fillText(item.id, x + 6, Math.max(18, y - 7));
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText(item.id, x + 6, Math.max(17, y - 6));
     });
 
     if (state.currentRect) {
@@ -712,14 +879,14 @@
     }
   }
 
-  function cropFromSourceCanvas(box1000, paddingPx = 12) {
+  function cropFromSourceCanvas(box1000, paddingPx = 8) {
     const [ymin, xmin, ymax, xmax] = box1000;
     const x = Math.max(0, Math.floor((xmin / 1000) * sourceCanvas.width) - paddingPx);
     const y = Math.max(0, Math.floor((ymin / 1000) * sourceCanvas.height) - paddingPx);
     const right = Math.min(sourceCanvas.width, Math.ceil((xmax / 1000) * sourceCanvas.width) + paddingPx);
     const bottom = Math.min(sourceCanvas.height, Math.ceil((ymax / 1000) * sourceCanvas.height) + paddingPx);
-    const w = Math.max(12, right - x);
-    const h = Math.max(12, bottom - y);
+    const w = Math.max(10, right - x);
+    const h = Math.max(10, bottom - y);
 
     const temp = document.createElement('canvas');
     temp.width = w;
@@ -731,76 +898,90 @@
     return temp.toDataURL('image/png');
   }
 
-  // --- LATEX SANITIZER FOR MATHTYPE & WORD EQUATION ---
-  function sanitizeMathFormula(latex) {
-    let s = latex.trim();
-    // Normalize degree symbol written as ^0 or ^{\circ}
-    s = s.replace(/\^0(?![0-9])/g, '^\\circ');
-    // Normalize \dfrac, \tfrac -> \frac for universal MathType & OMML compatibility
-    s = s.replace(/\\[dt]frac/g, '\\frac');
-    return s;
-  }
-
-  function sanitizeTextWithMath(text) {
-    if (!text) return '';
-    // Fix units accidentally placed inside $ ... $ (e.g., $10 m/s^2$ -> $10$ m/s$^2$)
-    return text.replace(/\$([^$\n]+?)\$/g, (_, inner) => {
-      let clean = sanitizeMathFormula(inner);
-      // Extract trailing common physical units out of $...$ so MathType doesn't italicize/corrupt them
-      const unitMatch = clean.match(/^(.*?)\s*(m\/s\^2|m\/s|km\/h|cm\/s|rad\/s\^2|rad\/s|kg\/m\^3|g\/cm\^3|kg|gam|g|mg|cm|mm|km|dm|m|s|phút|giờ|h|N\.m|N|J|kJ|W|kW|Hz|kHz|MHz|Pa|atm|V|mV|kV|A|mA|C|F|H|T|Wb|đ|điểm)\s*$/);
-      if (unitMatch && unitMatch[1].trim().length > 0) {
-        const expr = unitMatch[1].trim();
-        let unit = unitMatch[2].trim();
-        unit = unit.replace(/\^2/g, '$^2$').replace(/\^3/g, '$^3$');
-        return `$${expr}$ ${unit}`;
-      }
-      return `$${clean}$`;
-    });
-  }
-
   // --- GEMINI VISION API CALL ---
-  async function processCurrentPageWithGemini(pageNum) {
-    const apiKey = apiKeyInput.value.trim() || DEFAULT_API_KEY;
-    if (!apiKey) {
-      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-400');
-      apiKeyInput.focus();
-      helpModal.classList.remove('hidden');
-      throw new Error('Bạn chưa nhập Gemini API Key! Vui lòng dán mã vào ô API Key ở góc trên bên trái.');
+  function serializeTableBlock(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return '';
+    const hasMerged = rows.some(r =>
+      Array.isArray(r) && r.some(c => typeof c === 'object' && c !== null && ((c.colspan || 1) > 1 || (c.rowspan || 1) > 1))
+    );
+
+    if (!hasMerged) {
+      const colCount = Math.max(...rows.map(r => r.length));
+      const normRows = rows.map(r => {
+        const copy = [...r];
+        while (copy.length < colCount) copy.push('');
+        return copy.map(cell => {
+          const txt = typeof cell === 'object' && cell !== null ? (cell.text || '') : String(cell || '');
+          return txt.replace(/\n/g, ' <br> ').trim();
+        });
+      });
+      const lines = [
+        '| ' + normRows[0].join(' | ') + ' |',
+        '| ' + Array(colCount).fill('---').join(' | ') + ' |'
+      ];
+      for (let i = 1; i < normRows.length; i++) {
+        lines.push('| ' + normRows[i].join(' | ') + ' |');
+      }
+      return lines.join('\n');
     }
-    let model = modelSelect.value;
-    const fidelityMode = fidelityModeSelect.value;
-    const base64Image = sourceCanvas.toDataURL('image/jpeg', 0.94).split(',')[1];
 
-    const fidelityInstruction = fidelityMode === 'verbatim100'
-      ? 'GIỮ NGUYÊN 100% NỘI DUNG GỐC: Chép chính xác tuyệt đối từng từ, từng con số, tiêu đề, số thứ tự câu, phương án trắc nghiệm A, B, C, D, ghi chú, chân trang. Không tóm tắt, không thêm bớt, không sửa đổi cách diễn đạt.'
-      : 'GIỮ NGUYÊN 100% Ý NGHĨA & SỐ LIỆU GỐC, chỉ chuẩn hóa nhẹ lỗi dính chữ (ví dụ a)Tính -> a) Tính) và kí hiệu độ (30^0 -> 30^\\circ).';
+    // HTML table for merged cells (colspan / rowspan)
+    let html = '<table>\n';
+    rows.forEach((r, rIdx) => {
+      html += '  <tr>\n';
+      const tag = rIdx === 0 ? 'th' : 'td';
+      (r || []).forEach(c => {
+        const obj = typeof c === 'object' && c !== null ? c : { text: String(c || '') };
+        const cs = obj.colspan && obj.colspan > 1 ? ` colspan="${obj.colspan}"` : '';
+        const rs = obj.rowspan && obj.rowspan > 1 ? ` rowspan="${obj.rowspan}"` : '';
+        const txt = (obj.text || '').replace(/\n/g, '<br/>').trim();
+        html += `    <${tag}${cs}${rs}>${txt}</${tag}>\n`;
+      });
+      html += '  </tr>\n';
+    });
+    html += '</table>';
+    return html;
+  }
 
-    const promptText = `Bạn là hệ thống số hóa tài liệu và đề thi Toán – Vật lí – Hóa học sang định dạng có cấu trúc chuẩn Microsoft Word (.docx).
-Nhiệm vụ của bạn là trích xuất TOÀN BỘ nội dung trong trang tài liệu ảnh này với độ chính xác 100%, bảo toàn nguyên vẹn bố cục, bảng biểu, đồ thị, hình vẽ và công thức toán học.
+  async function processCurrentPageWithGemini(pageNum) {
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      apiKeyBox.classList.add('border-red-500', 'ring-2', 'ring-red-500');
+      apiKeyInput.focus();
+      throw new Error('Chưa nhập Gemini API Key! Hãy dán mã Key vào góc trên bên trái.');
+    }
+
+    const model = modelSelect.value;
+    const fidelity = fidelityModeSelect.value;
+    const base64Image = sourceCanvas.toDataURL('image/jpeg', 0.92).split(',')[1];
+
+    const fidelityInstruction = fidelity === 'verbatim100'
+      ? 'GIỮ NGUYÊN 100% TỪNG CÂU CHỮ, SỐ LIỆU, ĐÁP ÁN VÀ CÁCH DIỄN ĐẠT CỦA TÀI LIỆU GỐC. Không tự ý thêm bớt hay tóm tắt nội dung.'
+      : 'Giữ nguyên 100% nội dung và số liệu gốc, chỉ chuẩn hóa nhẹ lỗi đánh máy rõ ràng (ví dụ 30^0 -> 30^\\circ, sửa dính chữ a)Tính -> a) Tính).';
+
+    const promptText = `Bạn là hệ thống số hóa đề thi và tài liệu Khoa học Tự nhiên / Toán / Vật lí Việt Nam sang cấu trúc chuẩn Word.
+Hãy phân tích toàn bộ trang tài liệu trong ảnh theo thứ tự đọc tự nhiên từ trên xuống dưới, từ trái sang phải (nếu chia cột báo chí, đọc hết cột trái rồi sang cột phải) và trả về JSON theo đúng schema.
 
 QUY TẮC BẮT BUỘC:
 1. ${fidelityInstruction}
-2. CÔNG THỨC TOÁN HỌC (Tương thích 100% Word Equation & MathType Toggle TeX):
-   - Bọc TẤT CẢ biểu thức toán học, biến số, chỉ số trên/dưới, phân số (\\frac{a}{b}), căn thức (\\sqrt{x}), vectơ (\\vec{F}, \\overrightarrow{AB}), góc (\\widehat{ABC}, 30^\\circ), hệ phương trình (\\begin{cases} ... \\end{cases}), kí hiệu Hy Lạp (\\alpha, \\beta, \\mu, \\Delta, \\pi, \\omega, \\Omega), dấu suy ra (\\Rightarrow, \\Leftrightarrow) vào trong cặp dấu $ ... $ (inline) hoặc $$ ... $$ (công thức đứng riêng một dòng).
-   - TUYỆT ĐỐI KHÔNG đặt chữ tiếng Việt và KHÔNG đặt đơn vị đo lường (m/s, m/s^2, kg, N, cm, mm, km/h, Hz, J, W, V, A, đ, điểm) bên trong cặp dấu $ ... $. Ví dụ chuẩn: $v_0 = 30$ m/s; $a = -1,25$ m/s$^2$; $P = 20$ (N).
-3. ĐỊNH DẠNG VĂN BẢN:
-   - Dùng **chữ đậm** cho các phần in đậm (ví dụ: **Câu 21.** *(1,0 điểm)*, **A.**, **Nội dung**, **Điểm**).
-   - Dùng *chữ nghiêng* cho các phần in nghiêng.
-4. BẢO TOÀN BẢNG BIỂU (block type "table"):
-   - Giữ nguyên số hàng, số cột, nội dung từng ô và thuộc tính gộp ô ("colspan", "rowspan") nếu có ô gộp hàng/cột.
-5. BẢO TOÀN KHỐI HÌNH ẢNH, ĐỒ THỊ, SƠ ĐỒ (block type "figure" hoặc "side_by_side"):
-   - Mọi hình vẽ minh họa, đồ thị hàm số, đồ thị tọa độ (v-t, x-t, F-x...), sơ đồ cơ học, mạch điện, hình học phải được đánh dấu kèm tọa độ khung bao chính xác "box_2d": [ymin, xmin, ymax, xmax] (thang 0..1000) bao trọn toàn bộ hình vẽ VÀ tất cả các nhãn chữ/số nằm trên hình đó (A, B, O, G, \\alpha, tên trục Ox, Oy, số liệu trên trục...).
-   - KHÔNG chép lại các nhãn chữ rời rạc nằm bên trong hình vẽ ra thành đoạn văn bản bên ngoài (tránh trùng lặp chữ).
-   - BỐ CỤC SONG SONG (block type "side_by_side"): Nếu trên cùng một vùng ngang, bên trái là đoạn văn đề bài/câu hỏi và bên phải là hình vẽ hoặc bảng số liệu đặt cạnh nhau, hãy dùng block "side_by_side" để giữ nguyên bố cục 2 cột trái – phải như trang gốc!`;
+2. CÔNG THỨC TOÁN / VẬT LÍ:
+   - Toàn bộ biểu thức toán học, biến số, chỉ số trên/dưới, phân số (\\frac{a}{b}), căn thức (\\sqrt{x}), vectơ (\\vec{F}, \\overrightarrow{AB}), góc (30^\\circ, \\widehat{ABC}), chữ cái Hy Lạp (\\alpha, \\beta, \\mu, \\Delta, \\pi, \\omega, \\Omega) PHẢI được bọc trong cặp dấu $ ... $ (inline) hoặc $$ ... $$ (đứng riêng dòng).
+   - TUYỆT ĐỐI KHÔNG đặt chữ tiếng Việt và KHÔNG đặt đơn vị đo lường (như m/s, m/s^2, kg, N, cm, km/h, đ, điểm) bên trong cặp dấu $ ... $. Ví dụ đúng: $v_0 = 30$ m/s; $a = -1,25$ m/s$^2$.
+3. ĐỊNH DẠNG CHỮ:
+   - Dùng **chữ đậm** cho tiêu đề câu (ví dụ: **Câu 21.** *(1,0 điểm)*), tiêu đề mục, hoặc đáp án đúng nếu đề có gạch chân/tô đậm.
+   - Dùng *chữ nghiêng* cho lời dẫn, ghi chú.
+4. BẢNG BIỂU & BỐ CỤC SONG SONG:
+   - Nếu là bảng dữ liệu có kẻ khung (kể cả bảng gộp ô): dùng block type "table" với mảng 2 chiều "rows" (mỗi ô là object { "text": "...", "colspan": 1, "rowspan": 1 }).
+   - Nếu một câu hỏi có đoạn đề bài nằm bên trái và hình vẽ hoặc bảng nhỏ nằm song song ngay bên phải: dùng block type "side_by_side", điền nội dung bên trái vào "left_text" và tọa độ hình vẽ bên phải vào "right_box_2d" (hoặc bảng bên phải vào "right_rows").
+5. HÌNH VẼ, SƠ ĐỒ MẠCH ĐIỆN, ĐỒ THỊ:
+   - Nếu hình vẽ/đồ thị đứng riêng giữa trang: dùng block type "figure" kèm tọa độ khung bao chính xác "box_2d": [ymin, xmin, ymax, xmax] theo thang 0..1000 bao trọn toàn bộ hình và các nhãn chữ/trục tọa độ thuộc hình đó. Không lặp lại các nhãn chữ bên trong hình ra ngoài đoạn văn bản.`;
 
     const cellSchema = {
       type: 'OBJECT',
       properties: {
         text: { type: 'STRING' },
         colspan: { type: 'INTEGER' },
-        rowspan: { type: 'INTEGER' },
-        align: { type: 'STRING', enum: ['left', 'center', 'right'] },
-        header: { type: 'BOOLEAN' }
+        rowspan: { type: 'INTEGER' }
       },
       required: ['text']
     };
@@ -813,7 +994,7 @@ QUY TẮC BẮT BUỘC:
         ]
       }],
       generationConfig: {
-        temperature: 0.05,
+        temperature: 0.1,
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
@@ -838,7 +1019,6 @@ QUY TẮC BẮT BUỘC:
                     items: { type: 'INTEGER' }
                   },
                   left_text: { type: 'STRING' },
-                  right_type: { type: 'STRING', enum: ['figure', 'table'] },
                   right_box_2d: {
                     type: 'ARRAY',
                     items: { type: 'INTEGER' }
@@ -860,83 +1040,24 @@ QUY TẮC BẮT BUỘC:
       }
     };
 
-    // Build endpoint candidates supporting both AI Studio (x-goog-api-key header) and Vertex AI Express (AQ. keys)
-    const endpoints = [
-      {
-        url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }
-      }
-    ];
-    if (model !== 'gemini-2.5-flash') {
-      endpoints.push({
-        url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }
-      });
-    }
-    endpoints.push({
-      url: `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      headers: { 'Content-Type': 'application/json' }
-    });
-
-    let response = null;
-    for (const ep of endpoints) {
-      response = await fetchWithRetry(ep.url, {
-        method: 'POST',
-        headers: ep.headers,
-        body: JSON.stringify(requestBody)
-      });
-      if (response.ok) break;
-      if (response.status !== 401 && response.status !== 403 && response.status !== 404) break;
-    }
-
-    if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
-      const rawMsg = errData.error?.message || `HTTP ${response.status}`;
-      if (rawMsg.toLowerCase().includes('permission denied') || response.status === 403) {
-        throw new Error(`Google từ chối quyền dịch vụ (${rawMsg}). Nguyên nhân: Project chứa mã AQ này trên Google AI Studio đang bị khóa Free-tier hoặc tài khoản chưa xác minh độ tuổi (myaccount.google.com). Hãy vào aistudio.google.com/apikey tạo Key trên Project mới hoặc dùng Gmail khác.`);
-      }
-      throw new Error(`Lỗi kết nối API: ${rawMsg}`);
-    }
-
-    const result = await response.json();
+    const result = await callGeminiEndpoint(model, apiKey, requestBody);
     const rawJsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawJsonText) throw new Error('API không trả về dữ liệu văn bản.');
+    if (!rawJsonText) throw new Error('API không trả về dữ liệu.');
 
     const parsed = JSON.parse(rawJsonText);
+    const mdLines = [];
     const pageFigures = {};
-    const markupParts = [];
-
-    function serializeTableXmlTag(rows, isLayout = false) {
-      if (!Array.isArray(rows) || rows.length === 0) return '';
-      const cls = isLayout ? 'layout-table' : 'data-table';
-      let html = `<table class="${cls}">`;
-      rows.forEach((row, rIdx) => {
-        html += '<tr>';
-        row.forEach(cell => {
-          const isHeader = !isLayout && (cell.header || rIdx === 0);
-          const tag = isHeader ? 'th' : 'td';
-          const cs = cell.colspan && cell.colspan > 1 ? ` colspan="${cell.colspan}"` : '';
-          const rs = cell.rowspan && cell.rowspan > 1 ? ` rowspan="${cell.rowspan}"` : '';
-          const al = cell.align ? ` data-align="${cell.align}"` : '';
-          const cleanTxt = sanitizeTextWithMath(cell.text || '').replace(/\n/g, '<br/>');
-          html += `<${tag}${cs}${rs}${al}>${cleanTxt}</${tag}>`;
-        });
-        html += '</tr>';
-      });
-      html += '</table>';
-      return html;
-    }
 
     for (const block of (parsed.blocks || [])) {
       if (block.type === 'heading' && block.text) {
-        markupParts.push(`## ${sanitizeTextWithMath(block.text.trim())}`);
+        mdLines.push(`## ${block.text.trim()}`);
       } else if (block.type === 'paragraph' && block.text) {
-        markupParts.push(sanitizeTextWithMath(block.text.trim()));
+        mdLines.push(block.text.trim());
       } else if (block.type === 'table' && Array.isArray(block.rows) && block.rows.length > 0) {
-        markupParts.push(serializeTableXmlTag(block.rows, false));
+        mdLines.push(serializeTableBlock(block.rows));
       } else if (block.type === 'figure' && Array.isArray(block.box_2d) && block.box_2d.length === 4) {
         const figId = `fig_p${pageNum}_${state.figCounter++}`;
-        const dataUrl = cropFromSourceCanvas(block.box_2d, 14);
+        const dataUrl = cropFromSourceCanvas(block.box_2d, 10);
         pageFigures[figId] = {
           id: figId,
           box: block.box_2d,
@@ -944,30 +1065,30 @@ QUY TẮC BẮT BUỘC:
           dataUrl,
           page: pageNum
         };
-        markupParts.push(`[[FIG:${figId}]]`);
+        mdLines.push(`[[FIG:${figId}]]`);
       } else if (block.type === 'side_by_side') {
-        const leftClean = sanitizeTextWithMath(block.left_text || '').replace(/\n/g, '<br/>');
-        let rightContent = '';
-        if (block.right_type === 'figure' && Array.isArray(block.right_box_2d) && block.right_box_2d.length === 4) {
+        const leftPart = (block.left_text || '').trim();
+        let rightPart = '';
+        if (Array.isArray(block.right_box_2d) && block.right_box_2d.length === 4) {
           const figId = `fig_p${pageNum}_${state.figCounter++}`;
-          const dataUrl = cropFromSourceCanvas(block.right_box_2d, 14);
+          const dataUrl = cropFromSourceCanvas(block.right_box_2d, 10);
           pageFigures[figId] = {
             id: figId,
             box: block.right_box_2d,
-            caption: '',
+            caption: block.caption || '',
             dataUrl,
             page: pageNum
           };
-          rightContent = `[[FIG:${figId}]]`;
-        } else if (block.right_type === 'table' && Array.isArray(block.right_rows)) {
-          rightContent = serializeTableXmlTag(block.right_rows, false);
+          rightPart = `[[FIG:${figId}]]`;
+        } else if (Array.isArray(block.right_rows) && block.right_rows.length > 0) {
+          rightPart = serializeTableBlock(block.right_rows);
         }
-        markupParts.push(`<table class="layout-table"><tr><td style="width:62%">${leftClean}</td><td style="width:38%" data-align="center">${rightContent}</td></tr></table>`);
+        mdLines.push(`[[SIDE_BY_SIDE]]\n${leftPart}\n[[RIGHT_COL]]\n${rightPart}\n[[/SIDE_BY_SIDE]]`);
       }
     }
 
     state.pagesData[pageNum] = {
-      markup: markupParts.join('\n\n'),
+      markup: mdLines.join('\n\n'),
       figures: pageFigures
     };
 
@@ -982,12 +1103,12 @@ QUY TẮC BẮT BUỘC:
   convertCurrentBtn.addEventListener('click', async () => {
     try {
       convertCurrentBtn.disabled = true;
-      showStatus(`Đang phân tích trang ${state.currentPage}, giữ nguyên 100% nội dung, bảng & cắt đồ thị...`, true);
+      showStatus(`Đang dùng AI phân tích trang ${state.currentPage}, giữ nguyên nội dung, bảng & cắt hình vẽ...`, true, false);
       await processCurrentPageWithGemini(state.currentPage);
       exportDocxBtn.disabled = false;
-      showStatus(`Hoàn tất trang ${state.currentPage}! Kiểm tra bản xem trước bên phải hoặc bấm "Tải file Word (.docx)".`, false);
+      showStatus(`Hoàn tất trang ${state.currentPage}! Kiểm tra bản xem trước bên phải hoặc bấm "Tải file Word (.docx)".`, false, false);
     } catch (err) {
-      showStatus(`Lỗi: ${err.message}`, false, true);
+      showStatus(`Lỗi ở trang ${state.currentPage}: ${err.message}`, false, true);
     } finally {
       convertCurrentBtn.disabled = false;
     }
@@ -995,29 +1116,60 @@ QUY TẮC BẮT BUỘC:
 
   convertAllBtn.addEventListener('click', async () => {
     if (!state.pdfDoc) return;
+    let targetPages = [];
+    try {
+      targetPages = parsePageSelection(true);
+    } catch (validationErr) {
+      showStatus(validationErr.message, false, true);
+      return;
+    }
+
+    state.stopBatchRequested = false;
     try {
       convertAllBtn.disabled = true;
       convertCurrentBtn.disabled = true;
-      for (let p = 1; p <= state.totalPages; p++) {
+      stopBatchBtn.classList.remove('hidden');
+      stopBatchBtn.disabled = false;
+
+      let completedCount = 0;
+      for (let i = 0; i < targetPages.length; i++) {
+        if (state.stopBatchRequested) {
+          showStatus(`Đã dừng theo yêu cầu. Đã chuyển xong ${completedCount} / ${targetPages.length} trang đã chọn.`, false, false);
+          break;
+        }
+        const p = targetPages[i];
         state.currentPage = p;
         await renderPdfPage(p);
-        showStatus(`Đang xử lí trang ${p} / ${state.totalPages}...`, true);
+        showStatus(`Đang xử lí trang ${p} (tiến độ ${i + 1} / ${targetPages.length} trang đã chọn)...`, true, false);
         await processCurrentPageWithGemini(p);
+        completedCount++;
+        exportDocxBtn.disabled = false;
       }
-      exportDocxBtn.disabled = false;
-      showStatus(`Đã chuyển đổi xong toàn bộ ${state.totalPages} trang! Bấm "Tải file Word (.docx)" để xuất file.`, false);
+
+      if (!state.stopBatchRequested) {
+        const rangeLabel = formatPageNumbersToRanges(targetPages);
+        showStatus(`Hoàn tất chuyển đổi ${completedCount} trang (${rangeLabel})! Bấm "Tải file Word (.docx)" để xuất file.`, false, false);
+      }
     } catch (err) {
       showStatus(`Lỗi ở trang ${state.currentPage}: ${err.message}`, false, true);
     } finally {
       convertAllBtn.disabled = false;
       convertCurrentBtn.disabled = false;
+      stopBatchBtn.classList.add('hidden');
+      state.stopBatchRequested = false;
     }
+  });
+
+  stopBatchBtn.addEventListener('click', () => {
+    state.stopBatchRequested = true;
+    stopBatchBtn.disabled = true;
+    showStatus('Đang dừng quá trình chuyển đổi sau khi hoàn tất trang hiện tại...', true, false);
   });
 
   // --- RENDER PREVIEW & SYNC EDITOR ---
   function getCombinedMarkup() {
     const pageNums = Object.keys(state.pagesData).map(Number).sort((a, b) => a - b);
-    return pageNums.map(p => state.pagesData[p].markup).filter(Boolean).join('\n\n---\n\n');
+    return pageNums.map(p => state.pagesData[p].markup).filter(Boolean).join('\n\n---PAGE_BREAK---\n\n');
   }
 
   function getAllFiguresMap() {
@@ -1047,7 +1199,7 @@ QUY TẮC BẮT BUỘC:
           <span class="text-slate-400">Trang ${fig.page}</span>
         </div>
         <div class="flex-1 flex items-center justify-center bg-slate-50 border rounded p-2 mb-2">
-          <img src="${fig.dataUrl}" class="max-h-44 object-contain" />
+          <img src="${fig.dataUrl}" class="max-h-40 object-contain" />
         </div>
         <div class="flex justify-between items-center text-xs">
           <a href="${fig.dataUrl}" download="${fig.id}.png" class="text-blue-600 hover:underline">⬇️ Tải ảnh PNG</a>
@@ -1076,7 +1228,7 @@ QUY TẮC BẮT BUỘC:
   function renderAllPagesPreview() {
     const combined = getCombinedMarkup();
     rawEditor.value = combined;
-    renderMarkupToPreview(combined);
+    renderMarkupToHtml(combined);
   }
 
   applyEditBtn.addEventListener('click', () => {
@@ -1087,27 +1239,27 @@ QUY TẮC BẮT BUỘC:
       if (!state.pagesData[p]) state.pagesData[p] = { markup: '', figures: {} };
       state.pagesData[p].markup = edited;
     } else {
-      const parts = edited.split(/\n+---\n+/);
+      const parts = edited.split(/\n+---PAGE_BREAK---\n+/);
       pageNums.forEach((p, idx) => {
         if (parts[idx] !== undefined) state.pagesData[p].markup = parts[idx];
       });
     }
-    renderMarkupToPreview(edited);
+    renderMarkupToHtml(edited);
     switchTab('preview');
   });
 
   copyAllTextBtn.addEventListener('click', () => {
-    const text = rawEditor.value || getCombinedMarkup();
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
+    const textToCopy = rawEditor.value || getCombinedMarkup();
+    const tempTa = document.createElement('textarea');
+    tempTa.value = textToCopy;
+    document.body.appendChild(tempTa);
+    tempTa.select();
     document.execCommand('copy');
-    document.body.removeChild(ta);
-    showStatus('Đã sao chép toàn bộ nội dung vào bộ nhớ tạm!', false);
+    document.body.removeChild(tempTa);
+    showStatus('Đã sao chép toàn bộ nội dung vào bộ nhớ tạm!', false, false);
   });
 
-  function formatInlineHtml(text, figsMap) {
+  function formatInlineHtml(text) {
     const mathTokens = [];
     let protectedText = text.replace(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g, match => {
       const idx = mathTokens.length;
@@ -1116,58 +1268,158 @@ QUY TẮC BẮT BUỘC:
     });
 
     protectedText = protectedText
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/&lt;br\s*\/?&gt;/gi, '<br/>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g, '<em>$1</em>')
-      .replace(/\[\[FIG:([^\]]+)\]\]/g, (_, fid) => {
-        const fig = figsMap[fid];
-        return fig ? `<img src="${fig.dataUrl}" class="max-w-full max-h-60 mx-auto my-1 rounded" />` : '';
-      });
+      .replace(/\*(.+?)\*/g, '<em>$1</em>');
 
     return protectedText.replace(/@@MATH_(\d+)@@/g, (_, idx) => mathTokens[Number(idx)]);
   }
 
-  function renderMarkupToPreview(markup) {
+  // Split top-level blocks preserving [[SIDE_BY_SIDE]]...[[/SIDE_BY_SIDE]] and <table>...</table>
+  function splitTopLevelBlocks(markup) {
+    const blocks = [];
+    const lines = markup.split('\n');
+    let i = 0;
+    let buf = [];
+
+    const flushBuf = () => {
+      if (buf.length > 0) {
+        const joined = buf.join('\n').trim();
+        if (joined) blocks.push(joined);
+        buf = [];
+      }
+    };
+
+    while (i < lines.length) {
+      const trimmed = lines[i].trim();
+
+      if (trimmed === '[[SIDE_BY_SIDE]]') {
+        flushBuf();
+        const sbsLines = [];
+        i++;
+        while (i < lines.length && lines[i].trim() !== '[[/SIDE_BY_SIDE]]') {
+          sbsLines.push(lines[i]);
+          i++;
+        }
+        blocks.push('[[SIDE_BY_SIDE]]\n' + sbsLines.join('\n') + '\n[[/SIDE_BY_SIDE]]');
+        i++;
+        continue;
+      }
+
+      if (trimmed.startsWith('<table>')) {
+        flushBuf();
+        const tblLines = [];
+        while (i < lines.length) {
+          tblLines.push(lines[i]);
+          if (lines[i].trim().endsWith('</table>')) break;
+          i++;
+        }
+        blocks.push(tblLines.join('\n'));
+        i++;
+        continue;
+      }
+
+      if (trimmed === '') {
+        flushBuf();
+      } else {
+        buf.push(lines[i]);
+      }
+      i++;
+    }
+    flushBuf();
+    return blocks;
+  }
+
+  function renderHtmlTableWithFormatting(htmlTableStr) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlTableStr, 'text/html');
+    const tbl = doc.querySelector('table');
+    if (!tbl) return '';
+    let out = '<table class="data-table">';
+    tbl.querySelectorAll('tr').forEach(tr => {
+      out += '<tr>';
+      tr.querySelectorAll('th, td').forEach(cell => {
+        const tag = cell.tagName.toLowerCase();
+        const cs = cell.getAttribute('colspan') ? ` colspan="${cell.getAttribute('colspan')}"` : '';
+        const rs = cell.getAttribute('rowspan') ? ` rowspan="${cell.getAttribute('rowspan')}"` : '';
+        const innerLines = cell.innerHTML.split(/<br\s*\/?>/i).map(part => formatInlineHtml(part.trim()));
+        out += `<${tag}${cs}${rs}>${innerLines.join('<br/>')}</${tag}>`;
+      });
+      out += '</tr>';
+    });
+    out += '</table>';
+    return out;
+  }
+
+  function renderSingleBlockHtml(trimmed, figsMap) {
+    if (!trimmed) return '';
+
+    if (trimmed === '---PAGE_BREAK---') {
+      return '<hr class="my-6 border-dashed border-slate-300" />';
+    }
+
+    // Side-by-side block
+    if (trimmed.startsWith('[[SIDE_BY_SIDE]]') && trimmed.endsWith('[[/SIDE_BY_SIDE]]')) {
+      const inner = trimmed.slice('[[SIDE_BY_SIDE]]'.length, -'[[/SIDE_BY_SIDE]]'.length).trim();
+      const parts = inner.split('[[RIGHT_COL]]');
+      const leftBlocks = splitTopLevelBlocks((parts[0] || '').trim());
+      const rightBlocks = splitTopLevelBlocks((parts[1] || '').trim());
+      const leftHtml = leftBlocks.map(b => renderSingleBlockHtml(b, figsMap)).join('');
+      const rightHtml = rightBlocks.map(b => renderSingleBlockHtml(b, figsMap)).join('');
+      return `<table class="layout-table"><tr><td style="width:62%">${leftHtml}</td><td style="width:38%; text-align:center;">${rightHtml}</td></tr></table>`;
+    }
+
+    // Figure placeholder
+    const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
+    if (figMatch) {
+      const fig = figsMap[figMatch[1]];
+      if (fig) {
+        return `<div class="my-2 text-center"><img src="${fig.dataUrl}" class="max-w-full max-h-72 mx-auto border border-slate-200 rounded p-1" /></div>`;
+      }
+      return '';
+    }
+
+    // HTML Table (with colspan/rowspan)
+    if (trimmed.startsWith('<table>')) {
+      return renderHtmlTableWithFormatting(trimmed);
+    }
+
+    // Markdown Table
+    const lines = trimmed.split('\n').map(l => l.trim());
+    if (lines.length >= 2 && lines[0].startsWith('|') && lines[1].includes('---')) {
+      let html = '<table class="data-table">';
+      lines.forEach((line, idx) => {
+        if (idx === 1) return;
+        const cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|');
+        const tag = idx === 0 ? 'th' : 'td';
+        html += '<tr>' + cells.map(c => `<${tag}>${formatInlineHtml(c.trim())}</${tag}>`).join('') + '</tr>';
+      });
+      html += '</table>';
+      return html;
+    }
+
+    // Heading
+    if (trimmed.startsWith('## ')) {
+      return `<h2 class="font-bold text-lg mt-3 mb-1">${formatInlineHtml(trimmed.slice(3))}</h2>`;
+    }
+
+    // Normal paragraph
+    const paraHtml = lines.map(l => formatInlineHtml(l)).join('<br/>');
+    return `<p class="mb-2 text-justify">${paraHtml}</p>`;
+  }
+
+  function renderMarkupToHtml(markup) {
     if (!markup.trim()) {
-      paperSheet.innerHTML = '<p class="text-slate-400 italic text-center mt-20">Chưa có nội dung...</p>';
+      paperSheet.innerHTML = '<p class="text-slate-400 italic text-center mt-20">Bản xem trước chuẩn khổ A4 (Times New Roman 13pt) sẽ hiển thị tại đây...</p>';
       return;
     }
 
     const figsMap = getAllFiguresMap();
-    const blocks = markup.split(/\n{2,}/);
-    let html = '';
-
-    for (const block of blocks) {
-      const trimmed = block.trim();
-      if (!trimmed) continue;
-
-      if (trimmed === '---') {
-        html += '<hr class="my-6 border-dashed border-slate-300" />';
-        continue;
-      }
-
-      const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
-      if (figMatch) {
-        const fig = figsMap[figMatch[1]];
-        if (fig) {
-          html += `<div class="my-3 text-center"><img src="${fig.dataUrl}" class="max-w-full max-h-72 mx-auto border border-slate-200 rounded p-1" /></div>`;
-        }
-        continue;
-      }
-
-      if (trimmed.startsWith('<table')) {
-        html += formatInlineHtml(trimmed, figsMap);
-        continue;
-      }
-
-      if (trimmed.startsWith('## ')) {
-        html += `<h2 class="font-bold text-lg mt-3 mb-1">${formatInlineHtml(trimmed.slice(3), figsMap)}</h2>`;
-        continue;
-      }
-
-      const lines = trimmed.split('\n');
-      const paraHtml = lines.map(l => formatInlineHtml(l, figsMap)).join('<br/>');
-      html += `<p class="mb-2 text-justify">${paraHtml}</p>`;
-    }
+    const blocks = splitTopLevelBlocks(markup);
+    const html = blocks.map(b => renderSingleBlockHtml(b, figsMap)).join('');
 
     paperSheet.innerHTML = html;
     if (window.MathJax && MathJax.typesetPromise) {
@@ -1176,7 +1428,7 @@ QUY TẮC BẮT BUỘC:
   }
 
   // =========================================================================
-  // NATIVE DOCX GENERATOR (OMML WORD EQUATION + MATHTYPE + MERGED TABLES + IMAGES)
+  // NATIVE DOCX GENERATOR (WORD OMML EQUATIONS, MERGED TABLES & IMAGES)
   // =========================================================================
 
   function xmlEscape(str) {
@@ -1191,8 +1443,7 @@ QUY TẮC BẮT BUỘC:
   function latexToOmml(latex) {
     try {
       if (!window.temml) return null;
-      const cleanLatex = sanitizeMathFormula(latex);
-      const mmlStr = temml.renderToString(cleanLatex, { xml: true, displayMode: false });
+      const mmlStr = temml.renderToString(latex, { xml: true, displayMode: false });
       const parser = new DOMParser();
       const doc = parser.parseFromString(mmlStr, 'application/xml');
       const mathEl = doc.querySelector('math');
@@ -1204,12 +1455,9 @@ QUY TẮC BẮT BUỘC:
     }
   }
 
-  function ommlRun(text, isNormalText = false) {
+  function ommlRun(text) {
     if (!text) return '';
-    const rPr = isNormalText
-      ? '<m:rPr><m:nor/></m:rPr><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr>'
-      : '<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr>';
-    return `<m:r>${rPr}<m:t xml:space="preserve">${xmlEscape(text)}</m:t></m:r>`;
+    return `<m:r><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr><m:t xml:space="preserve">${xmlEscape(text)}</m:t></m:r>`;
   }
 
   function convertMmlChildren(parent) {
@@ -1237,22 +1485,15 @@ QUY TẮC BẮT BUỘC:
       case 'mphantom':
         return convertMmlChildren(el);
 
-      case 'mtext':
-      case 'ms':
-        return ommlRun(el.textContent, true);
-
-      case 'mi': {
-        const txt = el.textContent;
-        const isFuncName = ['sin', 'cos', 'tan', 'cot', 'arcsin', 'arccos', 'arctan', 'log', 'ln', 'lim', 'max', 'min'].includes(txt.trim());
-        return ommlRun(txt, isFuncName);
-      }
-
+      case 'mi':
       case 'mn':
       case 'mo':
-        return ommlRun(el.textContent, false);
+      case 'mtext':
+      case 'ms':
+        return ommlRun(el.textContent);
 
       case 'mspace':
-        return ommlRun(' ', true);
+        return ommlRun(' ');
 
       case 'mfrac': {
         const num = kids[0] ? convertMmlNode(kids[0]) : '';
@@ -1296,11 +1537,11 @@ QUY TẮC BẮT BUỘC:
         if (overText === '\u20D7' || overText === '\u2192' || overText === '→') {
           return `<m:acc><m:accPr><m:chr m:val="\u20D7"/></m:accPr><m:e>${base}</m:e></m:acc>`;
         }
-        if (overText === '\u005E' || overText === '^' || overText === '\u0302') {
-          return `<m:acc><m:accPr><m:chr m:val="\u0302"/></m:accPr><m:e>${base}</m:e></m:acc>`;
-        }
         if (overText === '\u00AF' || overText === '\u0304' || overText === '¯') {
           return `<m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e>${base}</m:e></m:bar>`;
+        }
+        if (overText === '^' || overText === '\u02C6' || overText === '\u0302') {
+          return `<m:acc><m:accPr><m:chr m:val="\u0302"/></m:accPr><m:e>${base}</m:e></m:acc>`;
         }
         const lim = kids[1] ? convertMmlNode(kids[1]) : '';
         return `<m:limUpp><m:e>${base}</m:e><m:lim>${lim}</m:lim></m:limUpp>`;
@@ -1365,7 +1606,7 @@ QUY TẮC BẮT BUỘC:
 
       if ((token.startsWith('$$') && token.endsWith('$$')) || (token.startsWith('$') && token.endsWith('$'))) {
         const isDisplay = token.startsWith('$$');
-        const innerLatex = sanitizeMathFormula(isDisplay ? token.slice(2, -2) : token.slice(1, -1));
+        const innerLatex = isDisplay ? token.slice(2, -2).trim() : token.slice(1, -1).trim();
 
         if (mathMode === 'omml') {
           const oMath = latexToOmml(innerLatex);
@@ -1374,9 +1615,7 @@ QUY TẮC BẮT BUỘC:
             continue;
           }
         }
-        // MathType mode (or fallback): clean $...$ ready for Alt+\ Toggle TeX
-        const delim = isDisplay ? '$$' : '$';
-        xml += textRunXml(`${delim}${innerLatex}${delim}`, false, false);
+        xml += textRunXml(token, false, false);
       } else {
         const styleParts = token.split(/(\*\*[^*]+?\*\*|\*[^*]+?\*)/g);
         for (const part of styleParts) {
@@ -1395,19 +1634,17 @@ QUY TẮC BẮT BUỘC:
   }
 
   function buildImageDrawingXml(rId, widthPx, heightPx, imgIndex, maxWidthEmu = 5220000) {
-    // Source canvas is rendered at ~280 DPI, normalize display size nicely for Word A4
-    const scaleFactor = 0.45;
-    let cx = Math.round(widthPx * scaleFactor * 9525);
-    let cy = Math.round(heightPx * scaleFactor * 9525);
-    const maxH = 3800000;
+    const maxEmuH = 3800000;
+    let cx = Math.round(widthPx * 9525);
+    let cy = Math.round(heightPx * 9525);
     if (cx > maxWidthEmu) {
       const ratio = maxWidthEmu / cx;
       cx = maxWidthEmu;
       cy = Math.round(cy * ratio);
     }
-    if (cy > maxH) {
-      const ratio = maxH / cy;
-      cy = maxH;
+    if (cy > maxEmuH) {
+      const ratio = maxEmuH / cy;
+      cy = maxEmuH;
       cx = Math.round(cx * ratio);
     }
 
@@ -1438,175 +1675,223 @@ QUY TẮC BẮT BUỘC:
     return new Promise(resolve => {
       const img = new Image();
       img.onload = () => resolve({ width: img.width, height: img.height });
-      img.onerror = () => resolve({ width: 400, height: 260 });
+      img.onerror = () => resolve({ width: 320, height: 200 });
       img.src = dataUrl;
     });
   }
 
-  // Convert HTML table markup (supporting colspan, rowspan, data-align, nested figures/tables) to Word OpenXML <w:tbl>
-  async function htmlTableToWordXml(tableHtml, mathMode, figsMap, mediaFiles, availableWidthDxa = 9638) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(tableHtml, 'text/html');
-    const tableEl = doc.querySelector('table');
-    if (!tableEl) return '';
-
-    const isLayout = tableEl.classList.contains('layout-table');
-    const trEls = Array.from(tableEl.querySelectorAll(':scope > tbody > tr, :scope > tr'));
-    if (trEls.length === 0) return '';
-
-    // Determine total logical columns considering colspan
-    let logicalCols = 0;
-    for (const tr of trEls) {
-      let count = 0;
-      for (const td of Array.from(tr.children)) {
-        count += parseInt(td.getAttribute('colspan') || '1', 10);
-      }
-      if (count > logicalCols) logicalCols = count;
-    }
-    if (logicalCols === 0) logicalCols = 1;
-
-    // Column widths
-    const colWidths = [];
-    if (isLayout && logicalCols === 2) {
-      colWidths.push(Math.round(availableWidthDxa * 0.62), Math.round(availableWidthDxa * 0.38));
-    } else {
-      const w = Math.floor(availableWidthDxa / logicalCols);
-      for (let i = 0; i < logicalCols; i++) colWidths.push(w);
-    }
+  function buildWordTableFromGrid(gridRows, totalWidthDxa, mathMode, withBorders = true) {
+    if (!gridRows || gridRows.length === 0) return '';
+    const colCount = Math.max(...gridRows.map(r => r.reduce((acc, c) => acc + (c.colspan || 1), 0)));
+    const colWidthDxa = Math.floor(totalWidthDxa / Math.max(1, colCount));
 
     let gridXml = '<w:tblGrid>';
-    for (let c = 0; c < logicalCols; c++) {
-      gridXml += `<w:gridCol w:w="${colWidths[c]}"/>`;
-    }
+    for (let c = 0; c < colCount; c++) gridXml += `<w:gridCol w:w="${colWidthDxa}"/>`;
     gridXml += '</w:tblGrid>';
 
-    // Track active vertical merges across rows: activeRowspans[colIndex] = remaining rows
-    const activeRowspans = new Array(logicalCols).fill(0);
+    // Track active vertical merges per column
+    const vMergeTracker = Array(colCount).fill(0);
     let rowsXml = '';
 
-    for (let rIdx = 0; rIdx < trEls.length; rIdx++) {
-      const tr = trEls[rIdx];
+    gridRows.forEach((rowCells, rIdx) => {
       let trXml = '<w:tr><w:trPr><w:cantSplit/>';
-      if (!isLayout && rIdx === 0) trXml += '<w:tblHeader/>';
+      if (rIdx === 0 && withBorders) trXml += '<w:tblHeader/>';
       trXml += '</w:trPr>';
 
-      const cells = Array.from(tr.children);
-      let cellPointer = 0;
       let colCursor = 0;
+      let cellIdx = 0;
 
-      while (colCursor < logicalCols) {
-        if (activeRowspans[colCursor] > 0) {
-          // Emit vertically merged continuation cell
-          trXml += `<w:tc><w:tcPr><w:tcW w:w="${colWidths[colCursor]}" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>`;
-          activeRowspans[colCursor]--;
+      while (colCursor < colCount) {
+        if (vMergeTracker[colCursor] > 0) {
+          vMergeTracker[colCursor]--;
+          trXml += `<w:tc><w:tcPr><w:tcW w:w="${colWidthDxa}" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>`;
           colCursor++;
           continue;
         }
 
-        const td = cells[cellPointer++];
-        if (!td) {
-          trXml += `<w:tc><w:tcPr><w:tcW w:w="${colWidths[colCursor]}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`;
+        const cell = rowCells[cellIdx++];
+        if (!cell) {
+          trXml += `<w:tc><w:tcPr><w:tcW w:w="${colWidthDxa}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`;
           colCursor++;
           continue;
         }
 
-        const colspan = Math.max(1, parseInt(td.getAttribute('colspan') || '1', 10));
-        const rowspan = Math.max(1, parseInt(td.getAttribute('rowspan') || '1', 10));
-        const alignAttr = td.getAttribute('data-align') || (td.tagName === 'TH' ? 'center' : 'left');
+        const cs = Math.max(1, cell.colspan || 1);
+        const rs = Math.max(1, cell.rowspan || 1);
+        const cellW = colWidthDxa * cs;
 
-        let spanWidth = 0;
-        for (let k = 0; k < colspan && (colCursor + k) < logicalCols; k++) {
-          spanWidth += colWidths[colCursor + k];
-          if (rowspan > 1) {
-            activeRowspans[colCursor + k] = rowspan - 1;
+        let tcPr = `<w:tcW w:w="${cellW}" w:type="dxa"/><w:vAlign w:val="${withBorders ? 'center' : 'top'}"/>`;
+        if (cs > 1) tcPr += `<w:gridSpan w:val="${cs}"/>`;
+        if (rs > 1) {
+          tcPr += '<w:vMerge w:val="restart"/>';
+          for (let k = 0; k < cs && colCursor + k < colCount; k++) {
+            vMergeTracker[colCursor + k] = rs - 1;
           }
         }
 
-        let tcPr = `<w:tcPr><w:tcW w:w="${spanWidth}" w:type="dxa"/>`;
-        if (colspan > 1) tcPr += `<w:gridSpan w:val="${colspan}"/>`;
-        if (rowspan > 1) tcPr += `<w:vMerge w:val="restart"/>`;
-        tcPr += `<w:vAlign w:val="${isLayout ? 'top' : 'center'}"/></w:tcPr>`;
-
-        // Convert inner HTML of cell back to structured lines/figures/nested tables
-        let innerHtml = td.innerHTML.trim();
-        let cellContentXml = '';
-
-        // Check if cell contains a nested data-table
-        if (innerHtml.includes('<table')) {
-          cellContentXml = await htmlTableToWordXml(innerHtml, mathMode, figsMap, mediaFiles, spanWidth - 120);
-          cellContentXml += '<w:p/>';
-        } else {
-          // Replace <strong> and <em> back to markdown markers for parseLineToWordXml
-          innerHtml = innerHtml
-            .replace(/<strong>([\s\S]*?)<\/strong>/gi, '**$1**')
-            .replace(/<b>([\s\S]*?)<\/b>/gi, '**$1**')
-            .replace(/<em>([\s\S]*?)<\/em>/gi, '*$1*')
-            .replace(/<i>([\s\S]*?)<\/i>/gi, '*$1*');
-
-          const lines = innerHtml.split(/<br\s*\/?>/i);
-          for (const rawLine of lines) {
-            const lineClean = rawLine.replace(/<[^>]+>/g, '').trim();
-            const figMatch = lineClean.match(/^\[\[FIG:([^\]]+)\]\]$/);
-            if (figMatch) {
-              const fig = figsMap[figMatch[1]];
-              if (fig && fig.dataUrl) {
-                const imgIdx = mediaFiles.length + 1;
-                const rId = `rIdImg${imgIdx}`;
-                const fileName = `image${imgIdx}.png`;
-                mediaFiles.push({ rId, fileName, base64: fig.dataUrl.split(',')[1] });
-                const dims = await getImageDimensions(fig.dataUrl);
-                const maxCellImgEmu = Math.max(1600000, Math.round(spanWidth * 635) - 180000);
-                cellContentXml += buildImageDrawingXml(rId, dims.width, dims.height, imgIdx, maxCellImgEmu);
-              }
-            } else {
-              const jc = alignAttr === 'center' ? '<w:jc w:val="center"/>' : (alignAttr === 'right' ? '<w:jc w:val="right"/>' : '');
-              cellContentXml += `<w:p><w:pPr>${jc}<w:spacing w:before="30" w:after="30" w:line="260" w:lineRule="auto"/></w:pPr>${parseLineToWordXml(lineClean, mathMode)}</w:p>`;
-            }
-          }
+        let cellInnerXml = cell.rawXml || '';
+        if (!cellInnerXml) {
+          const cellLines = (cell.text || '').split(/<br\s*\/?>|\n/i);
+          cellLines.forEach(cl => {
+            const align = (rIdx === 0 && withBorders) ? '<w:jc w:val="center"/>' : '';
+            cellInnerXml += `<w:p><w:pPr>${align}<w:spacing w:before="30" w:after="30"/></w:pPr>${parseLineToWordXml(cl.trim(), mathMode)}</w:p>`;
+          });
         }
+        if (!cellInnerXml) cellInnerXml = '<w:p/>';
 
-        if (!cellContentXml) cellContentXml = '<w:p/>';
-        trXml += `<w:tc>${tcPr}${cellContentXml}</w:tc>`;
-        colCursor += colspan;
+        trXml += `<w:tc><w:tcPr>${tcPr}</w:tcPr>${cellInnerXml}</w:tc>`;
+        colCursor += cs;
       }
 
       trXml += '</w:tr>';
       rowsXml += trXml;
-    }
+    });
 
-    const borderXml = isLayout
+    const bordersXml = withBorders
       ? `<w:tblBorders>
-          <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-          <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
-        </w:tblBorders>`
-      : `<w:tblBorders>
           <w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>
           <w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/>
           <w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/>
           <w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/>
           <w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/>
           <w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/>
+        </w:tblBorders>`
+      : `<w:tblBorders>
+          <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+          <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+          <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+          <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+          <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+          <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
         </w:tblBorders>`;
 
     return `<w:tbl>
       <w:tblPr>
-        <w:tblW w:w="${availableWidthDxa}" w:type="dxa"/>
+        <w:tblW w:w="${totalWidthDxa}" w:type="dxa"/>
         <w:jc w:val="center"/>
-        ${borderXml}
+        ${bordersXml}
         <w:tblCellMar>
           <w:top w:w="50" w:type="dxa"/>
           <w:bottom w:w="50" w:type="dxa"/>
-          <w:left w:w="90" w:type="dxa"/>
-          <w:right w:w="90" w:type="dxa"/>
+          <w:left w:w="80" w:type="dxa"/>
+          <w:right w:w="80" w:type="dxa"/>
         </w:tblCellMar>
       </w:tblPr>
       ${gridXml}
       ${rowsXml}
     </w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="40"/></w:pPr></w:p>`;
+  }
+
+  async function convertBlockToWordXml(trimmed, figsMap, mediaFiles, mathMode, maxImgWidthEmu = 5220000, tableWidthDxa = 9638) {
+    if (!trimmed) return '';
+
+    if (trimmed === '---PAGE_BREAK---') {
+      return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    }
+
+    // Side-by-side block -> borderless 2-column Word table
+    if (trimmed.startsWith('[[SIDE_BY_SIDE]]') && trimmed.endsWith('[[/SIDE_BY_SIDE]]')) {
+      const inner = trimmed.slice('[[SIDE_BY_SIDE]]'.length, -'[[/SIDE_BY_SIDE]]'.length).trim();
+      const parts = inner.split('[[RIGHT_COL]]');
+      const leftBlocks = splitTopLevelBlocks((parts[0] || '').trim());
+      const rightBlocks = splitTopLevelBlocks((parts[1] || '').trim());
+
+      let leftXml = '';
+      for (const lb of leftBlocks) {
+        leftXml += await convertBlockToWordXml(lb, figsMap, mediaFiles, mathMode, 3100000, 5800);
+      }
+      let rightXml = '';
+      for (const rb of rightBlocks) {
+        rightXml += await convertBlockToWordXml(rb, figsMap, mediaFiles, mathMode, 2100000, 3600);
+      }
+
+      const leftW = Math.round(tableWidthDxa * 0.62);
+      const rightW = tableWidthDxa - leftW;
+      return `<w:tbl>
+        <w:tblPr>
+          <w:tblW w:w="${tableWidthDxa}" w:type="dxa"/>
+          <w:jc w:val="center"/>
+          <w:tblBorders>
+            <w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+            <w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+            <w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+            <w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+            <w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+            <w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>
+          </w:tblBorders>
+        </w:tblPr>
+        <w:tblGrid><w:gridCol w:w="${leftW}"/><w:gridCol w:w="${rightW}"/></w:tblGrid>
+        <w:tr>
+          <w:trPr><w:cantSplit/></w:trPr>
+          <w:tc><w:tcPr><w:tcW w:w="${leftW}" w:type="dxa"/><w:vAlign w:val="top"/></w:tcPr>${leftXml || '<w:p/>'}</w:tc>
+          <w:tc><w:tcPr><w:tcW w:w="${rightW}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${rightXml || '<w:p/>'}</w:tc>
+        </w:tr>
+      </w:tbl>`;
+    }
+
+    // Figure block
+    const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
+    if (figMatch) {
+      const fig = figsMap[figMatch[1]];
+      if (fig && fig.dataUrl) {
+        const imgIdx = mediaFiles.length + 1;
+        const rId = `rIdImg${imgIdx}`;
+        const fileName = `image${imgIdx}.png`;
+        const base64 = fig.dataUrl.split(',')[1];
+        mediaFiles.push({ rId, fileName, base64 });
+
+        const dims = await getImageDimensions(fig.dataUrl);
+        return buildImageDrawingXml(rId, dims.width, dims.height, imgIdx, maxImgWidthEmu);
+      }
+      return '';
+    }
+
+    // HTML Table block (supports colspan & rowspan)
+    if (trimmed.startsWith('<table>')) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(trimmed, 'text/html');
+      const tbl = doc.querySelector('table');
+      if (!tbl) return '';
+      const gridRows = [];
+      tbl.querySelectorAll('tr').forEach(tr => {
+        const rowArr = [];
+        tr.querySelectorAll('th, td').forEach(cell => {
+          rowArr.push({
+            text: cell.innerHTML.replace(/<br\s*\/?>/gi, '\n'),
+            colspan: parseInt(cell.getAttribute('colspan') || '1', 10),
+            rowspan: parseInt(cell.getAttribute('rowspan') || '1', 10)
+          });
+        });
+        gridRows.push(rowArr);
+      });
+      return buildWordTableFromGrid(gridRows, tableWidthDxa, mathMode, true);
+    }
+
+    // Markdown Table block
+    const lines = trimmed.split('\n').map(l => l.trim());
+    if (lines.length >= 2 && lines[0].startsWith('|') && lines[1].includes('---')) {
+      const gridRows = lines.filter((_, idx) => idx !== 1).map(line =>
+        line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => ({
+          text: c.trim(),
+          colspan: 1,
+          rowspan: 1
+        }))
+      );
+      return buildWordTableFromGrid(gridRows, tableWidthDxa, mathMode, true);
+    }
+
+    // Heading block
+    if (trimmed.startsWith('## ')) {
+      const titleText = trimmed.slice(3).trim();
+      return `<w:p><w:pPr><w:spacing w:before="120" w:after="60"/></w:pPr>${parseLineToWordXml('**' + titleText + '**', mathMode)}</w:p>`;
+    }
+
+    // Paragraph lines
+    let pXml = '';
+    for (const line of lines) {
+      pXml += `<w:p><w:pPr><w:spacing w:before="30" w:after="40" w:line="276" w:lineRule="auto"/></w:pPr>${parseLineToWordXml(line, mathMode)}</w:p>`;
+    }
+    return pXml;
   }
 
   exportDocxBtn.addEventListener('click', async () => {
@@ -1616,57 +1901,17 @@ QUY TẮC BẮT BUỘC:
       return;
     }
 
-    showStatus('Đang đóng gói file Word (.docx) chuẩn A4, giữ nguyên bảng biểu, hình vẽ & công thức...', true);
+    showStatus('Đang đóng gói file Word (.docx) chuẩn A4, bảng biểu, đồ thị & công thức...', true, false);
     const mathMode = mathModeSelect.value;
     const figsMap = getAllFiguresMap();
     const zip = new JSZip();
 
     const mediaFiles = [];
     let bodyXml = '';
-    const blocks = markup.split(/\n{2,}/);
+    const blocks = splitTopLevelBlocks(markup);
 
     for (const block of blocks) {
-      const trimmed = block.trim();
-      if (!trimmed) continue;
-
-      if (trimmed === '---') {
-        bodyXml += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-        continue;
-      }
-
-      // 1. Standalone Figure block
-      const figMatch = trimmed.match(/^\[\[FIG:([^\]]+)\]\]$/);
-      if (figMatch) {
-        const fig = figsMap[figMatch[1]];
-        if (fig && fig.dataUrl) {
-          const imgIdx = mediaFiles.length + 1;
-          const rId = `rIdImg${imgIdx}`;
-          const fileName = `image${imgIdx}.png`;
-          mediaFiles.push({ rId, fileName, base64: fig.dataUrl.split(',')[1] });
-          const dims = await getImageDimensions(fig.dataUrl);
-          bodyXml += buildImageDrawingXml(rId, dims.width, dims.height, imgIdx);
-        }
-        continue;
-      }
-
-      // 2. HTML Table (data-table or side-by-side layout-table)
-      if (trimmed.startsWith('<table')) {
-        bodyXml += await htmlTableToWordXml(trimmed, mathMode, figsMap, mediaFiles, 9638);
-        continue;
-      }
-
-      // 3. Heading block
-      if (trimmed.startsWith('## ')) {
-        const titleText = trimmed.slice(3).trim();
-        bodyXml += `<w:p><w:pPr><w:spacing w:before="120" w:after="60"/></w:pPr>${parseLineToWordXml('**' + titleText + '**', mathMode)}</w:p>`;
-        continue;
-      }
-
-      // 4. Paragraph lines
-      const lines = trimmed.split('\n');
-      for (const line of lines) {
-        bodyXml += `<w:p><w:pPr><w:spacing w:before="30" w:after="40" w:line="276" w:lineRule="auto"/></w:pPr>${parseLineToWordXml(line, mathMode)}</w:p>`;
-      }
+      bodyXml += await convertBlockToWordXml(block, figsMap, mediaFiles, mathMode);
     }
 
     const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1722,13 +1967,13 @@ QUY TẮC BẮT BUỘC:
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Chuyen_doi_100_${mathMode === 'omml' ? 'WordEquation' : 'MathType'}.docx`;
+    a.download = `Tai_lieu_chuyen_doi_${mathMode === 'omml' ? 'Equation' : 'MathType'}.docx`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    showStatus('Đã xuất file Word (.docx) thành công!', false);
+    showStatus('Đã xuất file Word (.docx) thành công!', false, false);
   });
 </script>
 </body>
