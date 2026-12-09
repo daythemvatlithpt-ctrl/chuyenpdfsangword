@@ -1,4 +1,4 @@
- # PDF & Ảnh → Word Pro (Nâng Cấp Toàn Diện)
+ # PDF & Ảnh → Word Pro (Đã Sửa Lỗi redrawOverlay & Nâng Cấp)
 
 <!DOCTYPE html>
 <html lang="vi">
@@ -101,7 +101,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1">
                         <span class="text-xs font-semibold text-slate-400 mr-2">API Key:</span>
-                        <input type="password" id="geminiApiKeyInput" placeholder="Dán mã AIzaSy..." class="bg-transparent text-xs text-white focus:outline-none w-36 sm:w-48">
+                        <input type="password" id="geminiApiKeyInput" placeholder="Dán mã AIzaSy... hoặc AQ..." class="bg-transparent text-xs text-white focus:outline-none w-36 sm:w-48">
                         <button type="button" id="toggleApiKeyVisBtn" title="Hiện/Ẩn API Key" class="text-slate-400 hover:text-white ml-1.5 text-xs">👁</button>
                     </div>
                     <button type="button" id="verifyApiKeyBtn" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition">
@@ -214,10 +214,10 @@
             </div>
         </div>
 
-        <!-- Thanh trạng thái tiến trình -->
+        <!-- Thanh trạng thái tiến trình / báo lỗi -->
         <div id="processingStatusBar" class="hidden bg-indigo-50 border-t border-indigo-100 px-5 py-2 flex items-center justify-between text-xs text-indigo-800">
             <div class="flex items-center gap-2 font-medium">
-                <span class="animate-spin inline-block">⏳</span>
+                <span id="processingStatusIcon" class="animate-spin inline-block">⏳</span>
                 <span id="processingStatusText">Đang xử lí...</span>
             </div>
             <button type="button" id="dismissStatusBtn" class="text-indigo-500 hover:text-indigo-800 font-bold">✕</button>
@@ -345,7 +345,7 @@
             </div>
             <ol class="list-decimal list-inside text-xs sm:text-sm text-slate-700 space-y-2.5 leading-relaxed">
                 <li>Tru cập Google AI Studio (<span class="font-semibold text-blue-600">aistudio.google.com/apikey</span>) và đăng nhập Gmail.</li>
-                <li>Bấm <strong>Create API key</strong> → chọn một project → sao chép chuỗi mã <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">AIzaSy...</code>.</li>
+                <li>Bấm <strong>Create API key</strong> → chọn một project → sao chép chuỗi mã <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">AIzaSy...</code> (hoặc mã <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono">AQ....</code> từ Google Cloud).</li>
                 <li>Dán vào ô <strong>API Key</strong> trên thanh công cụ và bấm <strong>Kiểm tra</strong> để xác nhận kết nối thành công (mã được lưu cục bộ trong trình duyệt của bạn).</li>
             </ol>
             <div class="pt-2 text-right">
@@ -407,12 +407,18 @@
             banner._timer = setTimeout(() => banner.classList.add('hidden'), 4500);
         }
 
-        function setProcessingStatus(isVisible, text = 'Đang xử lí...') {
+        function setProcessingStatus(isVisible, text = 'Đang xử lí...', isError = false) {
             const bar = document.getElementById('processingStatusBar');
             const stopBtn = document.getElementById('stopProcessingBtn');
+            const icon = document.getElementById('processingStatusIcon');
             document.getElementById('processingStatusText').textContent = text;
+            bar.className = isError
+                ? 'bg-rose-50 border-t border-rose-200 px-5 py-2 flex items-center justify-between text-xs text-rose-700 font-semibold'
+                : 'bg-indigo-50 border-t border-indigo-100 px-5 py-2 flex items-center justify-between text-xs text-indigo-800';
+            icon.textContent = isError ? '⚠️' : '⏳';
+            icon.className = isError ? 'inline-block' : 'animate-spin inline-block';
             bar.classList.toggle('hidden', !isVisible);
-            stopBtn.classList.toggle('hidden', !isVisible);
+            stopBtn.classList.toggle('hidden', !isVisible || isError);
         }
 
         document.getElementById('dismissStatusBtn').addEventListener('click', () => setProcessingStatus(false));
@@ -424,24 +430,40 @@
         document.getElementById('ackGuideModalBtn').addEventListener('click', () => guideModal.classList.add('hidden'));
 
         // =====================================================================
-        // 2. KIỂM TRA KẾT NỐI GEMINI API KEY
+        // 2. KIỂM TRA KẾT NỐI GEMINI API KEY (HỖ TRỢ AIzaSy... & AQ....)
         // =====================================================================
+        function getGeminiEndpointForKey(modelId, apiKey) {
+            // Hỗ trợ cả key Google AI Studio (AIzaSy...) và Google Cloud Vertex AI Express (AQ....)
+            if (apiKey.startsWith('AQ.')) {
+                return `https://aiplatform.googleapis.com/v1/publishers/google/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            }
+            return `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        }
+
         document.getElementById('verifyApiKeyBtn').addEventListener('click', async () => {
             const key = apiKeyInput.value.trim();
             if (!key) {
-                showToast('Vui lòng nhập chuỗi Gemini API Key (AIzaSy...) trước khi kiểm tra!', 'warning');
+                showToast('Vui lòng nhập chuỗi Gemini API Key trước khi kiểm tra!', 'warning');
                 return;
             }
             setProcessingStatus(true, 'Đang kiểm tra kết nối Gemini API...');
             try {
-                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+                const testUrl = getGeminiEndpointForKey('gemini-2.5-flash', key);
+                const res = await fetch(testUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
+                        generationConfig: { maxOutputTokens: 5 }
+                    })
+                });
                 const data = await res.json();
                 setProcessingStatus(false);
-                if (res.ok && data.models) {
+                if (res.ok && data.candidates) {
                     localStorage.setItem('pdf_word_pro_gemini_key', key);
                     showToast('Kết nối Gemini API thành công! Sẵn sàng chuyển đổi tài liệu.', 'success');
                 } else {
-                    const errMsg = (data.error && data.error.message) || 'API Key không hợp lệ hoặc bị hạn chế.';
+                    const errMsg = (data.error && data.error.message) || 'API Key không hợp lệ hoặc chưa bật quyền Gemini API.';
                     showToast(`Lỗi API Key: ${errMsg}`, 'error');
                 }
             } catch (err) {
@@ -550,7 +572,7 @@
             document.getElementById('nextPageBtn').disabled = appState.currentPage >= appState.totalPages;
             document.getElementById('checkCurrentPageBox').checked = appState.selectedPagesSet.has(appState.currentPage);
 
-            redrawCropOverlays();
+            redrawOverlay();
             refreshFiguresGallery();
         }
 
@@ -604,13 +626,12 @@
             evt.preventDefault();
             const pt = getCanvasCoords(evt);
 
-            // Kiểm tra xem người dùng có bấm chọn lại một khung đã có sẵn không
             const pageCrops = appState.cropsByPage[appState.currentPage] || [];
             for (let i = pageCrops.length - 1; i >= 0; i--) {
                 const c = pageCrops[i];
                 if (pt.x >= c.x && pt.x <= c.x + c.w && pt.y >= c.y && pt.y <= c.y + c.h) {
                     appState.activeCropId = c.id;
-                    redrawCropOverlays();
+                    redrawOverlay();
                     return;
                 }
             }
@@ -624,7 +645,7 @@
             if (!isDraggingCrop) return;
             evt.preventDefault();
             dragCurrent = getCanvasCoords(evt);
-            redrawCropOverlays();
+            redrawOverlay();
         }
 
         function endCropDrag() {
@@ -647,7 +668,7 @@
                 showToast(`Đã cắt hình [[FIG:${figId}]] (Trang ${appState.currentPage})`, 'success');
             }
 
-            redrawCropOverlays();
+            redrawOverlay();
             refreshFiguresGallery();
         }
 
@@ -667,7 +688,9 @@
             return temp.toDataURL('image/png');
         }
 
-        function redrawCropOverlays() {
+        // Định nghĩa cả redrawOverlay và alias redrawCropOverlays để tương thích 100%
+        function redrawOverlay() {
+            if (!overlayCanvas) return;
             const ctx = overlayCanvas.getContext('2d');
             ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
@@ -681,7 +704,6 @@
                 ctx.strokeStyle = isSelected ? '#d97706' : '#2563eb';
                 ctx.strokeRect(c.x, c.y, c.w, c.h);
 
-                // Nhãn mã hình
                 ctx.fillStyle = isSelected ? '#d97706' : '#2563eb';
                 ctx.fillRect(c.x, Math.max(0, c.y - 24), 110, 24);
                 ctx.fillStyle = '#ffffff';
@@ -705,6 +727,8 @@
             document.getElementById('cropCounterBadge').textContent = `✂ ${totalCrops} hình`;
             document.getElementById('figuresTabCount').textContent = totalCrops;
         }
+        window.redrawOverlay = redrawOverlay;
+        window.redrawCropOverlays = redrawOverlay;
 
         // Gọt viền trắng tự động cho khung đang chọn
         function trimWhiteBordersFromDataUrl(dataUrl) {
@@ -775,7 +799,7 @@
             } else {
                 pageCrops.pop();
             }
-            redrawCropOverlays();
+            redrawOverlay();
             refreshFiguresGallery();
             updateWordA4Preview();
             showToast('Đã xóa khung cắt hình.', 'info');
@@ -825,7 +849,7 @@
             for (const p of Object.keys(appState.cropsByPage)) {
                 appState.cropsByPage[p] = appState.cropsByPage[p].filter(c => c.id !== figId);
             }
-            redrawCropOverlays();
+            redrawOverlay();
             refreshFiguresGallery();
             updateWordA4Preview();
         };
@@ -861,13 +885,14 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
 
             let lastError = null;
             for (const modelId of modelsToTry) {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const endpoint = getGeminiEndpointForKey(modelId, apiKey);
                 const response = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     signal,
                     body: JSON.stringify({
                         contents: [{
+                            role: 'user',
                             parts: [
                                 { text: promptText },
                                 { inline_data: { mime_type: 'image/png', data: cleanBase64 } }
@@ -957,9 +982,11 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
 
         async function processPagesList(pages) {
             appState.abortController = new AbortController();
+            let currentProcessingPage = pages[0];
             try {
                 for (let i = 0; i < pages.length; i++) {
                     const pNum = pages[i];
+                    currentProcessingPage = pNum;
                     setProcessingStatus(true, `Đang xử lí trang ${pNum} (${i + 1}/${pages.length})...`);
                     const base64Img = await renderPageToBase64(pNum);
                     const pageCrops = appState.cropsByPage[pNum] || [];
@@ -971,13 +998,14 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                 setProcessingStatus(false);
                 showToast(`Hoàn tất chuyển đổi ${pages.length} trang sang định dạng Word!`, 'success');
             } catch (err) {
-                setProcessingStatus(false);
                 if (err.name === 'AbortError') {
+                    setProcessingStatus(false);
                     showToast('Đã dừng quá trình chuyển đổi theo yêu cầu.', 'warning');
                 } else if (err.message === 'MISSING_API_KEY') {
+                    setProcessingStatus(false);
                     showToast('Vui lòng nhập Gemini API Key ở thanh trên cùng hoặc bấm "Nạp Đề Mẫu" để dùng thử ngay!', 'warning');
                 } else {
-                    showToast(`Lỗi chuyển đổi: ${err.message}`, 'error');
+                    setProcessingStatus(true, `Lỗi ở trang ${currentProcessingPage}: ${err.message}`, true);
                 }
             }
         }
@@ -1007,11 +1035,11 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                 updateWordA4Preview();
                 showToast('Đã OCR vùng chọn và chèn vào bản Word!', 'success');
             } catch (err) {
-                setProcessingStatus(false);
                 if (err.message === 'MISSING_API_KEY') {
+                    setProcessingStatus(false);
                     showToast('Vui lòng nhập Gemini API Key ở góc trên để sử dụng OCR vùng chọn!', 'warning');
                 } else {
-                    showToast(`Lỗi OCR: ${err.message}`, 'error');
+                    setProcessingStatus(true, `Lỗi OCR: ${err.message}`, true);
                 }
             }
         });
@@ -1036,7 +1064,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
             let trimmed = line.trim();
             if (!trimmed) return '';
 
-            // Thay thế thẻ [[FIG:fig_1]] bằng ảnh cắt tương ứng
             trimmed = trimmed.replace(/\[\[FIG:([a-zA-Z0-9_-]+)\]\]/g, (m, id) => {
                 if (figMap[id]) {
                     return `<img src="${figMap[id]}" class="fig-preview" alt="${id}">`;
@@ -1044,10 +1071,8 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                 return `<span class="text-xs font-mono bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">[Chưa tìm thấy hình ${id}]</span>`;
             });
 
-            // Nếu đã là thẻ HTML table hoặc img thì giữ nguyên
             if (/^<(table|img|div)/i.test(trimmed)) return trimmed;
 
-            // Tô đỏ nhãn A. B. C. D. nếu chọn Mẫu Đề thi chuẩn
             if (isExamRed) {
                 trimmed = trimmed.replace(/^(\*?[A-D]\.)(\s+)/, '<span class="ans-red">$1</span>$2');
                 trimmed = trimmed.replace(/(\s+)(\*?[B-D]\.)(\s+)/g, '$1<span class="ans-red">$2</span>$3');
@@ -1068,7 +1093,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
             const figMap = getFigureMapById();
             const isExamRed = document.getElementById('optTemplateStyle').value === 'exam_red';
 
-            // Tách giữ nguyên khối <table>...</table>
             const chunks = raw.split(/(<table[\s\S]*?<\/table>)/gi);
             let html = '';
 
@@ -1144,7 +1168,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                 .replace(/'/g, '&apos;');
         }
 
-        // Chuyển đổi biểu thức LaTeX cơ bản & nâng cao sang Word Equation OMML (<m:oMath>)
         function latexToOmmlXml(tex) {
             const clean = tex.trim()
                 .replace(/\\left\(/g, '(').replace(/\\right\)/g, ')')
@@ -1166,19 +1189,16 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                 s = s.trim();
                 if (!s) return '';
 
-                // Phân số \frac{a}{b}
                 const fracMatch = s.match(/^\\frac\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}(.*)$/);
                 if (fracMatch) {
                     return `<m:f><m:num>${parseExpr(fracMatch[1])}</m:num><m:den>${parseExpr(fracMatch[2])}</m:den></m:f>` + parseExpr(fracMatch[3]);
                 }
 
-                // Căn bậc hai \sqrt{a}
                 const sqrtMatch = s.match(/^\\sqrt\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}(.*)$/);
                 if (sqrtMatch) {
                     return `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${parseExpr(sqrtMatch[1])}</m:e></m:rad>` + parseExpr(sqrtMatch[2]);
                 }
 
-                // Mũ & Chỉ số dưới: base^{sup} hoặc base_{sub}
                 const supMatch = s.match(/^([a-zA-Z0-9π ωΩφαβγΔλμθ]+)\^\{([^{}]+)\}(.*)$/);
                 if (supMatch) {
                     return `<m:sSup><m:e>${parseExpr(supMatch[1])}</m:e><m:sup>${parseExpr(supMatch[2])}</m:sup></m:sSup>` + parseExpr(supMatch[3]);
@@ -1196,7 +1216,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                     return `<m:sSub><m:e>${parseExpr(subSimpleMatch[1])}</m:e><m:sub>${parseExpr(subSimpleMatch[2])}</m:sub></m:sSub>` + parseExpr(subSimpleMatch[3]);
                 }
 
-                // Thay thế lệnh ký hiệu Hy Lạp / hàm lượng giác
                 for (const [cmd, uni] of Object.entries(symbols)) {
                     if (s.startsWith(cmd)) {
                         const rest = s.slice(cmd.length);
@@ -1204,7 +1223,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                     }
                 }
 
-                // Nếu gặp \frac hoặc \sqrt ở giữa chuỗi
                 const nextCmdIdx = s.search(/\\(frac|sqrt)\{/);
                 if (nextCmdIdx > 0) {
                     return parseExpr(s.slice(0, nextCmdIdx)) + parseExpr(s.slice(nextCmdIdx));
@@ -1220,7 +1238,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
             const formulaMode = document.getElementById('optFormulaFormat').value;
             let xml = '';
 
-            // Tách văn bản và công thức $...$ hoặc $$...$$
             const parts = text.split(/(\$\$[\s\S]+?\$\$|\$[^\$]+?\$)/g);
             parts.forEach((part, idx) => {
                 if (!part) return;
@@ -1288,7 +1305,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
 
                 for (const chunk of chunks) {
                     if (/^<table/i.test(chunk.trim())) {
-                        // Phân tích HTML table (bao gồm colspan / rowspan) sang <w:tbl>
                         const tempDiv = document.createElement('div');
                         tempDiv.innerHTML = chunk.trim();
                         const tableEl = tempDiv.querySelector('table');
@@ -1359,7 +1375,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
                     }
                 }
 
-                // Đóng gói các file XML chuẩn của một gói .docx
                 zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
                     <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
                         <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -1419,7 +1434,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
         // 8. NẠP ĐỀ MẪU DÙNG THỬ NGAY KHÔNG CẦN API KEY
         // =====================================================================
         document.getElementById('loadDemoSampleBtn').addEventListener('click', async () => {
-            // Tạo ảnh trang đề mẫu trên Canvas
             const demoCanvas = document.createElement('canvas');
             demoCanvas.width = 760;
             demoCanvas.height = 560;
@@ -1438,7 +1452,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
             ctx.fillText('C. v_max = 5π cm/s.', 40, 350);
             ctx.fillText('D. v_max = 40π cm/s.', 280, 350);
 
-            // Vẽ đồ thị minh họa
             const ox = 120, oy = 200;
             ctx.strokeStyle = '#94a3b8';
             ctx.lineWidth = 1;
@@ -1459,7 +1472,6 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
             }
             ctx.stroke();
 
-            // Vẽ bảng gộp ô mẫu
             ctx.strokeStyle = '#0f172a';
             ctx.lineWidth = 1.2;
             ctx.strokeRect(40, 385, 660, 120);
@@ -1497,7 +1509,7 @@ Hãy trích xuất toàn bộ nội dung từ hình ảnh trang tài liệu này
 
                 await renderCurrentSourcePage();
                 appState.cropsByPage[1][0].dataUrl = extractCroppedDataUrl(95, 100, 410, 195);
-                redrawCropOverlays();
+                redrawOverlay();
                 refreshFiguresGallery();
 
                 appState.pageOutputs[1] = [
